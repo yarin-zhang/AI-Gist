@@ -52,6 +52,22 @@ body.ai-gist-mobile {
   font-size: var(--mobile-font-size-body);
 }
 
+/*
+ * 切走的 Tab 页、被二级页面盖住的页面：Ionic 默认给 .ion-page-hidden 设 display: none，
+ * 整棵子树的布局随之丢掉，切回来、返回或侧滑返回时要先把整页重新算一遍样式、排一遍版
+ * 才能画出第一帧，提示词越多停得越久 (#512)。content-visibility: hidden 同样不绘制、
+ * 不可点、不可聚焦，但保留布局和滚动位置，再显示时直接画出来。
+ * 页面本身没有背景，叠在可见页面上面时也不会挡住它；class 不变，Ionic 和原生底栏
+ * 仍按 .ion-page-hidden 判断页面是否可见。不支持的旧系统继续用 display: none。
+ */
+@supports (content-visibility: hidden) {
+  html.ai-gist-mobile .ion-page.ion-page-hidden {
+    display: flex !important;
+    content-visibility: hidden;
+    pointer-events: none;
+  }
+}
+
 html.ai-gist-mobile ion-content {
   --background: var(--surface-body);
   --padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 20px);

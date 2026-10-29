@@ -6,10 +6,10 @@
   <div class="m-wf-grid">
     <div v-for="(column, columnIndex) in columns" :key="columnIndex" class="m-wf-col">
       <button v-for="item in column" :key="item.prompt.id" type="button" class="m-wf" @click="emit('view', item.prompt)">
-        <img v-if="coverOf(item.prompt)" :src="coverOf(item.prompt)!" loading="lazy" alt="" />
-        <span class="m-wf-b" :class="{ 'waterfall__text-body': !coverOf(item.prompt) }">
+        <PromptCoverImage v-if="item.hasCover" :prompt="item.prompt" />
+        <span class="m-wf-b" :class="{ 'waterfall__text-body': !item.hasCover }">
           <span class="m-wf-t">{{ promptDisplayTitle(item.prompt, t('promptLibrary.untitled'), 40) }}</span>
-          <span v-if="!coverOf(item.prompt) && item.excerpt.length" class="m-wf-x">
+          <span v-if="!item.hasCover && item.excerpt.length" class="m-wf-x">
             <template v-for="(segment, index) in item.excerpt" :key="index">
               <span v-if="segment.variable" class="m-var m-var--name">{{ segment.text }}</span>
               <template v-else>{{ segment.text }}</template>
@@ -39,6 +39,7 @@ import { useI18n } from '~/composables/useI18n'
 import { getActivePromptVariables, parsePromptTemplate } from '~/lib/utils/prompt-template'
 import { categoryColor, plainTemplateText, promptDisplayTitle, promptSnippet } from './prompt/prompt-meta'
 import { usePromptCovers } from './prompt/usePromptCovers'
+import PromptCoverImage from './prompt/PromptCoverImage.vue'
 
 interface ExcerptSegment {
   text: string
@@ -49,6 +50,7 @@ interface WaterfallItem {
   prompt: Prompt
   excerpt: ExcerptSegment[]
   variableCount: number
+  hasCover: boolean
 }
 
 const props = defineProps<{
@@ -61,7 +63,7 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
-const { coverOf } = usePromptCovers(() => props.prompts)
+const { hasCover } = usePromptCovers(() => props.prompts)
 
 const categoryById = computed(() => new Map(props.categories.map(category => [category.id, category])))
 const categoryOf = (prompt: Prompt) => (prompt.categoryId ? categoryById.value.get(prompt.categoryId) : undefined)
@@ -79,7 +81,7 @@ const excerptOf = (prompt: Prompt): ExcerptSegment[] => {
 
 // 估算卡片高度（用于贪心分配列）：封面图约 230，摘录 13px 字号一行约 14 个汉字，最多 6 行
 const estimateHeight = (item: WaterfallItem): number => {
-  if (item.prompt.imageBlobs?.length) return 290
+  if (item.hasCover) return 290
   const length = item.excerpt.reduce((sum, segment) => sum + segment.text.length, 0)
   return 64 + Math.min(6, Math.ceil(length / 14)) * 23
 }
@@ -95,6 +97,7 @@ const columns = computed<[WaterfallItem[], WaterfallItem[]]>(() => {
       prompt,
       excerpt: excerptOf(prompt),
       variableCount: getActivePromptVariables(prompt as PromptWithRelations).length,
+      hasCover: hasCover(prompt),
     }
     const height = estimateHeight(item)
     if (leftHeight <= rightHeight) {

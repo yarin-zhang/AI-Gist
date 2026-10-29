@@ -25,8 +25,8 @@ describe('mobile sync and restore UI wiring', () => {
 
   it('refreshes visible prompt data from database change events after a remote apply', () => {
     const source = read('src/renderer/pages/mobile/MobilePromptPage.vue')
-    expect(source).toContain("onDataChange(['prompts', 'categories', 'ai_configs'], scheduleRealtimeRefresh)")
-    expect(source).toContain('runRealtimeRefresh(false)')
+    expect(source).toContain("onDataChange(['prompts', 'categories'], scheduleRealtimeRefresh)")
+    expect(source).toContain('runRealtimeRefresh()')
   })
 
   it('does not rely on a full page reload after local or cloud restore', () => {

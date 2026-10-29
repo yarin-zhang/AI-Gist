@@ -754,6 +754,9 @@ html.ai-gist-mobile .m-wf {
   text-align: left;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
+  /* 屏幕外的卡片跳过排版和绘制：列表很长时，切回来、刷新后只需算看得见的几张 (#512) */
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 200px;
 }
 
 html.ai-gist-mobile .m-wf:active {
@@ -763,6 +766,8 @@ html.ai-gist-mobile .m-wf:active {
 html.ai-gist-mobile .m-wf > img {
   display: block;
   width: 100%;
+  /* <img> 上写了原图宽高（见 MobileWaterfallView.vue），只取比例，不能当成像素高度 */
+  height: auto;
   min-height: 96px;
   max-height: 280px;
   object-fit: cover;
