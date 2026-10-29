@@ -93,7 +93,7 @@
           <ion-item-sliding v-for="(prompt, index) in prompts" :key="prompt.id">
             <ion-item button :detail="false" :lines="index === prompts.length - 1 ? 'none' : 'inset'" class="prompt-row"
               @click="handleView(prompt)">
-              <img v-if="coverOf(prompt)" :src="coverOf(prompt)!" class="prompt-row__thumb" loading="lazy" alt="" />
+              <PromptCoverImage v-if="hasCover(prompt)" :prompt="prompt" class="prompt-row__thumb" />
               <span class="prompt-row__text">
                 <span class="prompt-row__title-row">
                   <span class="prompt-row__title">{{ promptDisplayTitle(prompt, t('promptLibrary.untitled')) }}</span>
@@ -208,6 +208,7 @@ import {
   type MobilePromptSort
 } from '~/components/mobile/prompt/prompt-meta'
 import { usePromptCovers } from '~/components/mobile/prompt/usePromptCovers'
+import PromptCoverImage from '~/components/mobile/prompt/PromptCoverImage.vue'
 import { hasPendingPromptSearch, takePromptSearchRequest } from '~/lib/mobile/prompt-search-request'
 
 const DEFAULT_SORT: MobilePromptSort = 'updatedAt'
@@ -219,8 +220,6 @@ const router = useRouter()
 // 滚动位置相关
 const ionContentRef = ref<any>(null)
 let savedScrollTop = 0
-let lastNavIntent: 'view' | 'mutation' | null = null
-let didReloadOnEnter = false
 let isPageActive = true
 let pendingRealtimeRefresh = false
 let realtimeRefreshTimer: ReturnType<typeof setTimeout> | null = null
@@ -247,7 +246,7 @@ const pageSize = 20
 const hasNextPage = ref(false)
 // 当前搜索/筛选下的结果数（筛选面板底部按钮用）
 const totalCount = ref(0)
-const { coverOf } = usePromptCovers(() => prompts.value)
+const { hasCover } = usePromptCovers(() => prompts.value)
 // 是否存在已启用的 AI 配置：跨组件共享状态，进入页面和配置变化时刷新
 const { refreshAIConfigStatus } = useAIConfigStatus()
 
@@ -303,22 +302,24 @@ const rowCaption = (prompt: Prompt) => {
   return count ? `${category} · ${t('promptLibrary.variableCount', { count })}` : category
 }
 
-// 加载提示词列表
-const loadPrompts = async (append = false, options: { showLoading?: boolean } = {}) => {
+// 加载提示词列表。keepLoaded：数据变化后的后台刷新按已经加载的条数重新读，
+// 列表不会缩回第一页，滚动位置也不会跳 (#512)
+const loadPrompts = async (append = false, options: { showLoading?: boolean; keepLoaded?: boolean } = {}) => {
   const showLoading = options.showLoading ?? true
   const loadId = ++promptLoadSequence
+  const pages = !append && options.keepLoaded ? Math.max(1, Math.ceil(prompts.value.length / pageSize)) : 1
 
   if (!append) {
     if (showLoading) {
       loading.value = true
     }
-    currentPage.value = 1
+    currentPage.value = pages
   }
 
   try {
     const filters = {
-      page: currentPage.value,
-      limit: pageSize,
+      page: append ? currentPage.value : 1,
+      limit: pageSize * pages,
       search: searchText.value.trim() || undefined,
       // 'none' 只看未分类：服务层约定 categoryId 为 null 时筛未分类
       categoryId: selectedCategory.value === 'none' ? null : selectedCategory.value ?? undefined,
@@ -489,19 +490,16 @@ const closeSliding = (event: Event) => {
 
 // 查看提示词
 const handleView = (prompt: Prompt) => {
-  lastNavIntent = 'view'
   router.push(`/prompt/detail/${prompt.id}`)
 }
 
 // 编辑提示词
 const handleEdit = (prompt: Prompt) => {
-  lastNavIntent = 'mutation'
   router.push(`/prompt/edit/${prompt.id}`)
 }
 
 // 创建提示词
 const handleCreate = () => {
-  lastNavIntent = 'mutation'
   router.push('/prompt/create')
 }
 
@@ -541,16 +539,17 @@ const showToast = async (message: string, color: string = 'success') => {
   await presentMobileToast(message, color)
 }
 
-const reloadRealtimeData = async (showLoading = false) => {
+// 已经有内容时不切成加载状态：整列表换成转圈再重建，代价比原地更新大得多
+const reloadRealtimeData = async () => {
   await Promise.all([
     loadCategories(),
-    loadPrompts(false, { showLoading }),
+    loadPrompts(false, { showLoading: prompts.value.length === 0, keepLoaded: true }),
     refreshAIConfigStatus(),
     showFilterModal.value ? loadTags() : Promise.resolve()
   ])
 }
 
-const runRealtimeRefresh = async (showLoading = false) => {
+const runRealtimeRefresh = async () => {
   if (realtimeRefreshRunning) {
     pendingRealtimeRefresh = true
     return
@@ -560,8 +559,7 @@ const runRealtimeRefresh = async (showLoading = false) => {
   try {
     do {
       pendingRealtimeRefresh = false
-      await reloadRealtimeData(showLoading)
-      showLoading = false
+      await reloadRealtimeData()
     } while (pendingRealtimeRefresh && isPageActive)
   } finally {
     realtimeRefreshRunning = false
@@ -576,11 +574,13 @@ const scheduleRealtimeRefresh = () => {
   realtimeRefreshTimer = setTimeout(() => {
     realtimeRefreshTimer = null
     if (!isPageActive) return
-    runRealtimeRefresh(false)
+    runRealtimeRefresh()
   }, 80)
 }
 
-const unsubscribeDataChanges = onDataChange(['prompts', 'categories', 'ai_configs'], scheduleRealtimeRefresh)
+// 模型配置的变化不影响列表：「有没有可用模型」由 MobileMainPage 自己订阅刷新，
+// 这里再订阅的话，在「模型」页改一下配置，回来就要把整个列表重新加载一遍 (#512)
+const unsubscribeDataChanges = onDataChange(['prompts', 'categories'], scheduleRealtimeRefresh)
 
 // 初始化
 onMounted(async () => {
@@ -596,25 +596,20 @@ onIonViewWillLeave(async () => {
   savedScrollTop = scrollEl?.scrollTop ?? 0
 })
 
-// 进入页面：优先消费数据层变更；保留 mutation 意图作为旧路径兜底
 onIonViewWillEnter(() => {
-  const isMutation = lastNavIntent === 'mutation'
-  lastNavIntent = null
   isPageActive = true
-
-  const shouldReload = pendingRealtimeRefresh || isMutation
-  didReloadOnEnter = shouldReload
-  if (shouldReload) {
-    runRealtimeRefresh(isMutation || prompts.value.length === 0)
-  } else {
-    refreshAIConfigStatus()
-  }
+  refreshAIConfigStatus()
 })
 
-// 进入页面后恢复滚动位置（仅查看详情返回时）
+// 离开期间的数据变化等页面切换完成再刷新：放在「即将进入」里做，重新读库和整列表
+// 重渲染会和切换抢主线程，点了 Tab 要先卡一下才切过去 (#512)。
+// 隐藏的页面会保留滚动位置（见 mobile.css）；不支持 content-visibility 的旧系统上
+// 页面被 display: none 过，滚动位置丢了才恢复
 onIonViewDidEnter(async () => {
   openRequestedSearch()
-  if (!didReloadOnEnter && savedScrollTop > 0) {
+  if (pendingRealtimeRefresh) scheduleRealtimeRefresh()
+  const scrollEl = await ionContentRef.value?.$el?.getScrollElement?.()
+  if (savedScrollTop > 0 && scrollEl && scrollEl.scrollTop !== savedScrollTop) {
     await ionContentRef.value?.$el?.scrollToPoint?.(0, savedScrollTop, 0)
   }
 })
@@ -623,7 +618,7 @@ onIonViewDidEnter(async () => {
 onActivated(() => {
   isPageActive = true
   if (pendingRealtimeRefresh) {
-    runRealtimeRefresh(false)
+    runRealtimeRefresh()
   } else {
     refreshAIConfigStatus()
   }
