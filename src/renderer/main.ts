@@ -5,6 +5,7 @@ import { initDatabase, databaseService, cloudSyncService, automaticBackupService
 import { applyDocumentLocale, resolveInitialLocale } from './i18n/locale-detection'
 import { PlatformDetector } from '@shared/platform'
 import { resolveCloudSyncDeviceName } from './lib/utils/device-name'
+import { isNativeTabBarEnabled, whenNativeTabBarSettled } from './lib/mobile/native-tab-bar'
 // 界面字体随包分发，离线也能用；中日韩字形走 global.css 里的系统字体回退
 import '@fontsource-variable/inter'
 import '@fontsource/jetbrains-mono/400.css'
@@ -46,9 +47,10 @@ function setInitialTheme() {
 
 // 移除初始加载屏幕（同时隐藏原生 SplashScreen）
 async function removeInitialLoading() {
-  // 移动端：隐藏 Capacitor 原生启动屏
+  // 移动端：隐藏 Capacitor 原生启动屏。iOS 26+ 先等系统底栏就位，免得收起后底栏先宽后窄
   if (PlatformDetector.isMobile()) {
     try {
+      if (isNativeTabBarEnabled()) await whenNativeTabBarSettled(1500)
       const { SplashScreen } = await import('@capacitor/splash-screen')
       await SplashScreen.hide({ fadeOutDuration: 300 })
     } catch (e) {

@@ -22,7 +22,7 @@ import { Foldable, type BarPlacement } from '@erkamyaman/capacitor-foldable'
 import { defineNativeUI, enableNativeUI, type NativeUIHandle } from '@rdlabo/capacitor-native-ui'
 import { setVerticalBarsLayout, withNativeUITransition } from '@rdlabo/ionic-theme-ios27'
 import '@rdlabo/ionic-theme-ios27/dist/css/vertical-bars.css'
-import { setVerticalBarsActive } from './native-tab-bar'
+import { markNativeTabBarSettled, setVerticalBarsActive } from './native-tab-bar'
 
 const defaultTransition: AnimationBuilder = (baseEl, opts) =>
   (opts?.mode === 'ios' ? iosTransitionAnimation : mdTransitionAnimation)(baseEl, opts)
@@ -72,6 +72,20 @@ const report = (error: unknown) => {
   console.error('[NativeUI] 原生底栏启动或销毁失败，继续使用网页底栏', error)
 }
 
+const nextFrame = () => new Promise<void>(resolve => requestAnimationFrame(() => resolve()))
+
+// 等第一次投影被原生端接受（或者插件放弃、退回网页），再多等一帧让网页底栏按原生
+// 宽度重新排好，启动屏才收起，见 native-tab-bar.ts 的 whenNativeTabBarSettled
+const settleAfterFirstProjection = async (shell: NativeUIHandle) => {
+  for (let frame = 0; frame < 90; frame++) {
+    const { state, projected } = shell.getStatus()
+    if (projected > 0 || state === 'stopped') break
+    await nextFrame()
+  }
+  await nextFrame()
+  markNativeTabBarSettled()
+}
+
 // 启动和销毁都是异步的，串成一条队列，避免开发环境热更新时新旧两个 shell 交错
 let lifecycle = Promise.resolve()
 
@@ -107,9 +121,17 @@ export function mountIOSNativeUI(): () => void {
           fab: false
         }
       })
-      if (disposed) await teardown()
+      if (disposed) {
+        await teardown()
+        markNativeTabBarSettled()
+      } else {
+        void settleAfterFirstProjection(shell)
+      }
     })
-    .catch(report)
+    .catch(error => {
+      markNativeTabBarSettled()
+      report(error)
+    })
 
   return () => {
     disposed = true
