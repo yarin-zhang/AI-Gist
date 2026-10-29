@@ -20,8 +20,9 @@
 
         附件栏只在提示词 Tab 上出现，左边长按钮、右边「+」圆按钮（见 Gitea issue #7），
         谁占左边由是否已配置 AI 决定，逻辑见 lib/mobile/floating-prompt-actions.ts。
-        模型、设置两个 Tab 不显示附件栏（Gitea issue #59）。搜索按钮在所有 Tab 上都有，
-        点了回到提示词页并展开搜索框。
+        模型、设置两个 Tab 不显示附件栏（Gitea issue #59）。它跟着提示词页自己的进出显示，
+        不看路由，二级页面盖上来时随底栏一起滑走（原因见 lib/mobile/tab-shell-state.ts）。
+        搜索按钮在所有 Tab 上都有，点了回到提示词页并展开搜索框。
 
         iOS 26+ 上它们都交给系统渲染：附件栏整体由 ios-native-ui.ts 里的
         prompt-accessory 扩展画成 SwiftUI Liquid Glass 胶囊，搜索按钮和附件栏里的两个
@@ -31,7 +32,7 @@
         网页原位，所以平时必须是 element。
       -->
       <div
-        v-if="isPromptsTab"
+        v-if="isPromptTabVisible"
         slot="bottom"
         class="mobile-tab-accessory"
         data-prompt-accessory
@@ -66,6 +67,7 @@
       <!-- 每项一个实心图标，选中项文字和图标变蓝并铺一层浅灰底，和系统底栏一致 -->
       <ion-tab-bar
         id="mobile-tab-bar"
+        ref="tabBarRef"
         slot="bottom"
         class="tab-bar-position-start"
         :aria-label="t('mobileNav.label')"
@@ -126,6 +128,7 @@ import {
 import { shouldResetFloatingNav } from '~/lib/mobile/floating-nav-reset'
 import { isNativeTabBarEnabled, isVerticalBarsActive } from '~/lib/mobile/native-tab-bar'
 import { requestPromptSearch } from '~/lib/mobile/prompt-search-request'
+import { isPromptTabVisible, tabOfPath } from '~/lib/mobile/tab-shell-state'
 import { useCloudSyncResultNotices } from '~/composables/useCloudSyncResultNotices'
 import { presentMobileToast } from '~/lib/utils/mobile-toast'
 import { joinSentences } from '~/pages/mobile/settings/shared'
@@ -177,6 +180,35 @@ const promptActionMeta = computed<Record<PromptFloatingActionKind, PromptActionM
 // 只有 Native UI 在运行时才有人读这个属性，见模板里的注释
 const nativeActionPlacement = computed(() => (isVerticalBarsActive.value ? 'rail' : 'element'))
 
+// ------------------------------------------------------------------
+// 二级页面上保留底栏选中项
+// Ionic 在路由匹配不到任何 Tab 时会把 ion-tab-bar 的 selectedTab 清空：进入详情时底栏
+// 一边滑走一边失去选中项，侧滑返回时露出来的底栏也没有选中项，松手后才重新选上。
+// 二级页面属于进入它之前所在的 Tab，清空时改回那个 Tab（见 lib/mobile/tab-shell-state.ts）。
+// Ionic 每次重新计算选中项都会发 ionTabBarChanged，这里接着改回。要等这次事件分发完再改：
+// 各 ion-tab-button 在 window 上听这个事件，分发途中改回的话，改回发出的事件先到按钮，
+// 清空的那次后到，按钮最后还是没选中。
+// ------------------------------------------------------------------
+type TabBarElement = HTMLElement & { selectedTab?: string }
+const tabBarRef = ref<{ $el: TabBarElement } | null>(null)
+let currentTab = tabOfPath(route.path)
+
+const keepCurrentTabSelected = (event: Event) => {
+  if ((event as CustomEvent<{ tab?: string }>).detail?.tab) return
+  queueMicrotask(() => {
+    const bar = tabBarRef.value?.$el
+    if (!bar || bar.selectedTab || !currentTab || tabOfPath(router.currentRoute.value.path)) return
+    bar.selectedTab = currentTab
+  })
+}
+
+watch(
+  () => route.path,
+  path => {
+    currentTab = tabOfPath(path) ?? currentTab
+  }
+)
+
 // 搜索框属于提示词页；从别的 Tab 点过来时先切回去，页面进入后再取走这次请求
 const openPromptSearch = () => {
   requestPromptSearch()
@@ -219,11 +251,13 @@ onMounted(() => {
   if (!isNativeTabBar) {
     document.addEventListener('ionScroll', handleIonScroll as EventListener)
   }
+  tabBarRef.value?.$el.addEventListener('ionTabBarChanged', keepCurrentTabSelected)
   refreshAIConfigStatus()
 })
 
 onUnmounted(() => {
   document.removeEventListener('ionScroll', handleIonScroll as EventListener)
+  tabBarRef.value?.$el.removeEventListener('ionTabBarChanged', keepCurrentTabSelected)
   unsubscribeAIConfigChanges()
 })
 

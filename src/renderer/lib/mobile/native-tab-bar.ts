@@ -42,3 +42,23 @@ export function supportsNativeTabBar(platform: string, css: CSSFeatureSupport | 
 export function isNativeTabBarEnabled(root: Element = document.documentElement): boolean {
   return root.classList.contains(NATIVE_TAB_BAR_CLASS)
 }
+
+// ------------------------------------------------------------------
+// 启动屏等原生底栏就位再收起
+// 网页底栏先按 CSS 宽度画出来，原生底栏投影上来后插件再把它改成 UIKit 量出的胶囊宽度。
+// 启动屏收得比投影早，用户就会看到底栏先宽后窄、和搜索按钮的间距跳一下。
+// ------------------------------------------------------------------
+let settleNativeTabBar: (() => void) | undefined
+const nativeTabBarSettled = new Promise<void>(resolve => {
+  settleNativeTabBar = resolve
+})
+
+/** 原生底栏第一次投影完成，或者确定这次用不上原生底栏时调用，可以重复调用 */
+export function markNativeTabBarSettled(): void {
+  settleNativeTabBar?.()
+}
+
+/** 等原生底栏第一次投影完成，最多等 timeoutMs，超时就照常继续 */
+export function whenNativeTabBarSettled(timeoutMs: number): Promise<void> {
+  return Promise.race([nativeTabBarSettled, new Promise<void>(resolve => setTimeout(resolve, timeoutMs))])
+}

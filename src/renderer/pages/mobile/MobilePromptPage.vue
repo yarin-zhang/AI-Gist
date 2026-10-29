@@ -210,6 +210,7 @@ import {
 import { usePromptCovers } from '~/components/mobile/prompt/usePromptCovers'
 import PromptCoverImage from '~/components/mobile/prompt/PromptCoverImage.vue'
 import { hasPendingPromptSearch, takePromptSearchRequest } from '~/lib/mobile/prompt-search-request'
+import { setPromptTabVisible } from '~/lib/mobile/tab-shell-state'
 
 const DEFAULT_SORT: MobilePromptSort = 'updatedAt'
 const VIEW_MODE_KEY = 'mobilePromptViewMode'
@@ -589,15 +590,17 @@ onMounted(async () => {
   await refreshAIConfigStatus()
 })
 
-// 离开页面时保存滚动位置
+// 离开页面时保存滚动位置。附件栏跟着这个页面的进出显示和隐藏，见 lib/mobile/tab-shell-state.ts
 onIonViewWillLeave(async () => {
   isPageActive = false
+  setPromptTabVisible(false)
   const scrollEl = await ionContentRef.value?.$el?.getScrollElement?.()
   savedScrollTop = scrollEl?.scrollTop ?? 0
 })
 
 onIonViewWillEnter(() => {
   isPageActive = true
+  setPromptTabVisible(true)
   refreshAIConfigStatus()
 })
 
@@ -625,6 +628,7 @@ onActivated(() => {
 })
 
 onUnmounted(() => {
+  setPromptTabVisible(false)
   if (searchTimer) {
     clearTimeout(searchTimer)
   }
