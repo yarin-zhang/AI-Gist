@@ -18,8 +18,9 @@
  * Tab 根路径（确实在三个 Tab 之间切换）才应该重置；离开/返回二级页面时
  * 不应该重置，从而保留原有的收起状态。
  */
+// 下钻页面（提示词详情、设置子页面等）也在 /tabs 下，例如 /tabs/prompts/4，只有 /tabs/<tab> 本身才算根路径
 export function isTabRootPath(path: string): boolean {
-  return path.startsWith('/tabs/')
+  return /^\/tabs\/[^/?#]+\/?$/.test(path)
 }
 
 export function shouldResetFloatingNav(oldPath: string, newPath: string): boolean {

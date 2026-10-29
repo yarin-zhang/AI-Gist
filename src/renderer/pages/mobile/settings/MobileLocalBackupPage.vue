@@ -1,6 +1,6 @@
 <template>
   <ion-page>
-    <MobileNavBar :title="t('mobileSettings.backup.localTitle')" fallback="/mobile/settings/data-backup">
+    <MobileNavBar :title="t('mobileSettings.backup.localTitle')" fallback="/tabs/settings/data-backup">
       <template #end>
         <button type="button" class="m-save" :disabled="busy.create" @click="createBackupNow">
           {{ t('mobileSettings.backup.backupNow') }}
@@ -13,7 +13,7 @@
         <ion-refresher-content />
       </ion-refresher>
 
-      <div class="m-body local-body">
+      <div class="m-body m-body--tabbed local-body">
         <MobileGroup
           :title="t('mobileSettings.backup.automaticSectionTitle')"
           :footer="`${t('dataBackup.automaticBackupDescription')} ${t('mobileSettings.backup.localStorageNote')}`"
@@ -341,7 +341,7 @@ const restoreBackup = async (backup: LocalBackupInfo) => {
         message: t('cloudBackup.restoreDecisionDescription'),
         confirmText: t('dataSync.title')
       })
-      if (goToSync) void router.push('/mobile/settings/data-sync')
+      if (goToSync) void router.push('/tabs/settings/data-sync')
     }
   } catch (error) {
     // 原因（哪张表、哪条记录）只写日志，用户看到的只说结果

@@ -491,7 +491,7 @@ const closeSliding = (event: Event) => {
 
 // 查看提示词
 const handleView = (prompt: Prompt) => {
-  router.push(`/prompt/detail/${prompt.id}`)
+  router.push(`/tabs/prompts/${prompt.id}`)
 }
 
 // 编辑提示词

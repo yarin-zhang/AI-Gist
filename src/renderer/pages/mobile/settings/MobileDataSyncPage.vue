@@ -3,7 +3,7 @@
     <MobileNavBar :title="t('dataSync.title')" fallback="/tabs/settings" />
 
     <ion-content class="m-page-content">
-      <div class="m-body sync-body">
+      <div class="m-body m-body--tabbed sync-body">
         <!-- 状态卡：标题和颜色与桌面端共用 resolveDataSyncStatusKind 的判断 -->
         <div class="m-card sync-hero">
           <span class="sync-hero__icon" :class="`sync-hero__icon--${syncView.tone}`" aria-hidden="true">

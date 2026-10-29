@@ -68,10 +68,10 @@ describe('mobile sync and restore UI wiring', () => {
     expect(home).not.toContain('localBackupService')
     expect(home).not.toContain('setAutoSync')
     expect(home).not.toContain('<ion-toggle')
-    expect(home).toContain("'/mobile/settings/data-sync'")
-    expect(home).toContain("'/mobile/settings/data-backup'")
-    expect(home).toContain("'/mobile/settings/general'")
-    expect(home).toContain("'/mobile/about'")
+    expect(home).toContain("'/tabs/settings/data-sync'")
+    expect(home).toContain("'/tabs/settings/data-backup'")
+    expect(home).toContain("'/tabs/settings/general'")
+    expect(home).toContain("'/tabs/settings/about'")
     // 备份摘要只读，走 shared.ts 里的只读汇总
     expect(home).toContain('loadLocalBackupSummary()')
     // Tab 根页面要给浮动导航留出底部空间
@@ -153,14 +153,17 @@ describe('mobile sync and restore UI wiring', () => {
   it('routes every settings entry to a dedicated detail page', () => {
     const router = read('src/renderer/router/mobile.ts')
 
-    expect(router).toContain("path: '/mobile/settings/general'")
-    expect(router).toContain("path: '/mobile/settings/data-sync'")
+    // 设置子页面在「设置」Tab 里，底栏常驻
+    expect(router).toContain("path: 'settings/general'")
+    expect(router).toContain("path: 'settings/data-sync'")
+    expect(router).toContain("path: 'settings/data-backup'")
+    expect(router).toContain("path: 'settings/data-backup/local'")
+    expect(router).toContain("path: 'settings/data-backup/cloud/:storageId'")
     expect(router).toContain("path: '/mobile/settings/data-sync/storage/:id'")
-    expect(router).toContain("path: '/mobile/settings/data-backup'")
-    expect(router).toContain("path: '/mobile/settings/data-backup/local'")
-    expect(router).toContain("path: '/mobile/settings/data-backup/cloud/:storageId'")
     // 旧深链必须继续可用，否则历史入口和恢复引导会 404
-    expect(router).toContain("redirect: '/mobile/settings/data-sync'")
+    expect(router).toContain("{ path: '/mobile/settings/general', redirect: '/tabs/settings/general' }")
+    expect(router).toContain("{ path: '/mobile/settings/data-sync', redirect: '/tabs/settings/data-sync' }")
+    expect(router).toContain("redirect: '/tabs/settings/data-sync'")
   })
 
   it('reads and writes cloud storage only through the platform-dispatching API', () => {

@@ -67,10 +67,10 @@ import type { CloudStorageConfig } from '@shared/types/cloud-backup'
 import { describeSyncStatus, formatRelative, loadLocalBackupSummary, requestConflictSheet } from './settings/shared'
 
 const ROUTES = {
-  dataSync: '/mobile/settings/data-sync',
-  dataBackup: '/mobile/settings/data-backup',
-  general: '/mobile/settings/general',
-  about: '/mobile/about'
+  dataSync: '/tabs/settings/data-sync',
+  dataBackup: '/tabs/settings/data-backup',
+  general: '/tabs/settings/general',
+  about: '/tabs/settings/about'
 } as const
 
 const router = useRouter()

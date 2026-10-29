@@ -37,6 +37,7 @@
         class="mobile-tab-accessory"
         data-prompt-accessory
         :data-nav-minimized="isNavMinimized ? 'true' : undefined"
+        :data-keyboard-open="softKeyboardOpen ? 'true' : undefined"
       >
         <button
           type="button"
@@ -72,6 +73,7 @@
         class="tab-bar-position-start"
         :aria-label="t('mobileNav.label')"
         :data-nav-minimized="isNavMinimized ? 'true' : undefined"
+        :data-keyboard-open="softKeyboardOpen ? 'true' : undefined"
       >
         <ion-tab-button tab="prompts" href="/tabs/prompts">
           <ion-icon :icon="documentText" />
@@ -96,6 +98,7 @@
         data-native-ui="button"
         :data-native-ui-placement="nativeActionPlacement"
         :data-nav-minimized="isNavMinimized ? 'true' : undefined"
+        :data-keyboard-open="softKeyboardOpen ? 'true' : undefined"
         :aria-label="t('promptManagement.searchPrompt')"
         @click="openPromptSearch"
       >
@@ -129,6 +132,7 @@ import { shouldResetFloatingNav } from '~/lib/mobile/floating-nav-reset'
 import { isNativeTabBarEnabled, isVerticalBarsActive } from '~/lib/mobile/native-tab-bar'
 import { requestPromptSearch } from '~/lib/mobile/prompt-search-request'
 import { isPromptTabVisible, tabOfPath } from '~/lib/mobile/tab-shell-state'
+import { trackSoftKeyboard } from '~/lib/mobile/soft-keyboard'
 import { useCloudSyncResultNotices } from '~/composables/useCloudSyncResultNotices'
 import { presentMobileToast } from '~/lib/utils/mobile-toast'
 import { joinSentences } from '~/pages/mobile/settings/shared'
@@ -228,6 +232,9 @@ const openPromptSearch = () => {
 // ------------------------------------------------------------------
 const isNativeTabBar = isNativeTabBarEnabled()
 const isNavMinimized = ref(false)
+// 软键盘开着时隐藏底部导航，和 UIKit 里键盘盖住底栏一样（原因见 lib/mobile/soft-keyboard.ts）
+const softKeyboardOpen = ref(false)
+let stopTrackingKeyboard: (() => void) | undefined
 const SCROLL_DELTA_THRESHOLD = 10
 const SCROLL_TOP_RESTORE = 24
 let lastScrollTop = 0
@@ -248,6 +255,11 @@ const handleIonScroll = (event: Event) => {
 }
 
 onMounted(() => {
+  stopTrackingKeyboard = trackSoftKeyboard(window, open => {
+    softKeyboardOpen.value = open
+    // 页面自己的布局（例如详情页给底栏让出的空间）也要跟着键盘变
+    document.documentElement.toggleAttribute('data-soft-keyboard', open)
+  })
   if (!isNativeTabBar) {
     document.addEventListener('ionScroll', handleIonScroll as EventListener)
   }
@@ -256,6 +268,8 @@ onMounted(() => {
 })
 
 onUnmounted(() => {
+  stopTrackingKeyboard?.()
+  document.documentElement.removeAttribute('data-soft-keyboard')
   document.removeEventListener('ionScroll', handleIonScroll as EventListener)
   tabBarRef.value?.$el.removeEventListener('ionTabBarChanged', keepCurrentTabSelected)
   unsubscribeAIConfigChanges()
