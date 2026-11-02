@@ -273,6 +273,15 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@capacitor/clipboard@npm:^8.0.1":
+  version: 8.0.1
+  resolution: "@capacitor/clipboard@npm:8.0.1"
+  peerDependencies:
+    "@capacitor/core": ">=8.0.0"
+  checksum: 10c0/94471a4930f61e840ff118b663fd8f28e33d9988bca61b61c3143fa9cdc51e70293fe45dfdf61ea9c146c7e191a2503f2ec216a1dc0b71a98a97739f9ad01918
+  languageName: node
+  linkType: hard
+
 "@capacitor/core@npm:^8.5.3":
   version: 8.5.3
   resolution: "@capacitor/core@npm:8.5.3"
@@ -3044,6 +3053,7 @@ __metadata:
     "@capacitor/assets": "npm:^3.0.5"
     "@capacitor/camera": "npm:^8.0.2"
     "@capacitor/cli": "npm:^8.5.3"
+    "@capacitor/clipboard": "npm:^8.0.1"
     "@capacitor/core": "npm:^8.5.3"
     "@capacitor/filesystem": "npm:^8.1.2"
     "@capacitor/ios": "npm:^8.5.3"

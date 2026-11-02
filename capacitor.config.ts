@@ -11,6 +11,7 @@ const config: CapacitorConfig = {
     includePlugins: [
       '@capacitor/app',
       '@capacitor/camera',
+      '@capacitor/clipboard',
       '@capacitor/filesystem',
       '@capacitor/preferences',
       '@capacitor/share',

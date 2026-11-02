@@ -24,6 +24,7 @@ import {
   warningOutline
 } from 'ionicons/icons'
 import { presentMobileToast } from '~/lib/utils/mobile-toast'
+import { copyTextToClipboard } from '~/lib/utils/clipboard'
 import { formatRelativeTime } from '~/lib/utils/date'
 import {
   resolveDataSyncAlertType,
@@ -154,7 +155,7 @@ export const presentSyncErrorDetails = async (
 
 const copyText = async (value: string) => {
   try {
-    await navigator.clipboard.writeText(value)
+    await copyTextToClipboard(value)
     await showToast(translate('dataSync.errorDetailsCopied'))
   } catch {
     await showToast(translate('dataSync.errorDetailsCopyFailed'), 'danger')

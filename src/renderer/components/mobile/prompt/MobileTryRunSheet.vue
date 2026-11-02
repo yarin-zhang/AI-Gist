@@ -83,6 +83,7 @@ import {
 import { useI18n } from '~/composables/useI18n'
 import { api } from '~/lib/api'
 import { presentMobileToast } from '~/lib/utils/mobile-toast'
+import { copyTextToClipboard } from '~/lib/utils/clipboard'
 import MobileModelSheet from './MobileModelSheet.vue'
 import MobileAIErrorNote from './MobileAIErrorNote.vue'
 import { describeMobileAIError, isAbortError, runMobileChat, type MobileAIErrorView } from './mobile-ai'
@@ -167,7 +168,7 @@ const selectModel = (key: string) => {
 
 const copyAnswer = async () => {
   try {
-    await navigator.clipboard.writeText(answer.value)
+    await copyTextToClipboard(answer.value)
     await presentMobileToast(t('promptAI.answerCopied'), 'success')
   } catch {
     await presentMobileToast(t('promptManagement.copyFailed'), 'danger')
