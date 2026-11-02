@@ -1,5 +1,6 @@
 <template>
-  <ion-page>
+  <!-- 模态式页面：从底部升起盖住底栏，只能点按钮关闭（见 lib/mobile/page-transitions.ts） -->
+  <ion-page class="m-cover-page">
     <MobileNavBar :title="t('promptManagement.aiGenerate')" leading="close" @leading="handleCancel">
       <template #end>
         <button type="button" class="m-btn-c" :aria-label="t('promptGenerate.history')" @click="openHistory">
@@ -708,7 +709,8 @@ useBackButton(10, () => {
 })
 
 // iOS 边缘右滑返回：最新结果还没保存时关闭，只能点关闭按钮走确认
-useSwipeBackGuard(hasUnsavedResult)
+// 模态式页面不支持侧滑返回，和 iOS 的全屏模态一样只能点「取消 / ✕」关闭，未保存时会先确认
+useSwipeBackGuard(() => true)
 
 // 显示提示
 const showToast = async (message: string, color: string = 'success') => {

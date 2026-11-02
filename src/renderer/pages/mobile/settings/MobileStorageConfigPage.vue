@@ -1,5 +1,6 @@
 <template>
-  <ion-page>
+  <!-- 模态式页面：从底部升起盖住底栏，只能点按钮关闭（见 lib/mobile/page-transitions.ts） -->
+  <ion-page class="m-cover-page">
     <MobileNavBar
       :title="isNew ? t('mobileSettings.sync.newStorage') : t('mobileSettings.sync.editStorage')"
       leading="none"
@@ -131,6 +132,7 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useSwipeBackGuard } from '~/components/mobile/useSwipeBackGuard'
 import { Capacitor } from '@capacitor/core'
 import {
   IonPage,
@@ -426,6 +428,9 @@ const deleteConfig = async () => {
 }
 
 onIonViewWillEnter(loadConfig)
+
+// 模态式页面不支持侧滑返回，和 iOS 的全屏模态一样只能点「取消」关闭
+useSwipeBackGuard(() => true)
 </script>
 
 <style scoped>

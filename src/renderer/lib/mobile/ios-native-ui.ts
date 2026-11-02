@@ -16,18 +16,15 @@
  * - nativeUINavAnimation：页面切换前先把原生控件交还给网页、动画结束后再接管，
  *   避免转场中网页和原生两份底栏叠在一起。
  */
-import { iosTransitionAnimation, mdTransitionAnimation, type AnimationBuilder } from '@ionic/vue'
 import type { PluginListenerHandle } from '@capacitor/core'
 import { Foldable, type BarPlacement } from '@erkamyaman/capacitor-foldable'
 import { defineNativeUI, enableNativeUI, type NativeUIHandle } from '@rdlabo/capacitor-native-ui'
 import { setVerticalBarsLayout, withNativeUITransition } from '@rdlabo/ionic-theme-ios27'
 import '@rdlabo/ionic-theme-ios27/dist/css/vertical-bars.css'
 import { markNativeTabBarSettled, setVerticalBarsActive } from './native-tab-bar'
+import { pageTransition } from './page-transitions'
 
-const defaultTransition: AnimationBuilder = (baseEl, opts) =>
-  (opts?.mode === 'ios' ? iosTransitionAnimation : mdTransitionAnimation)(baseEl, opts)
-
-export const nativeUINavAnimation = withNativeUITransition(defaultTransition)
+export const nativeUINavAnimation = withNativeUITransition(pageTransition)
 
 const promptAccessory = defineNativeUI({
   // 名字必须和 ios/App/App/PromptAccessory.swift 里注册的一致

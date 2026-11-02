@@ -25,6 +25,7 @@ import { Capacitor } from '@capacitor/core'
 import type { App } from 'vue'
 import { PlatformDetector } from '@shared/platform'
 import { NATIVE_TAB_BAR_CLASS, supportsNativeTabBar } from './lib/mobile/native-tab-bar'
+import { pageTransition } from './lib/mobile/page-transitions'
 
 /**
  * 初始化 Ionic
@@ -39,12 +40,13 @@ export async function setupIonic(app: App) {
 
   // iOS 26+ 把底栏交给系统渲染（见 lib/mobile/native-tab-bar.ts）。转场动画必须在
   // IonicVue 初始化时传入，所以原生底栏的模块要在这里、而不是等 App 挂载后才加载。
-  let navAnimation: AnimationBuilder | undefined
+  // 新建、编辑这类模态式页面用升起/滑落，其余用平台默认的推进（见 lib/mobile/page-transitions.ts）
+  let navAnimation: AnimationBuilder = pageTransition
   if (supportsNativeTabBar(Capacitor.getPlatform(), window.CSS)) {
     document.documentElement.classList.add(NATIVE_TAB_BAR_CLASS)
     navAnimation = (await import('./lib/mobile/ios-native-ui')).nativeUINavAnimation
   }
 
-  const ionicConfig = navAnimation ? { ...platformConfig, navAnimation } : platformConfig
+  const ionicConfig = { ...platformConfig, navAnimation }
   app.use(IonicVue, ionicConfig)
 }

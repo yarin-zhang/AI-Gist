@@ -1,5 +1,6 @@
 <template>
-  <ion-page>
+  <!-- 模态式页面：从底部升起盖住底栏，只能点按钮关闭（见 lib/mobile/page-transitions.ts） -->
+  <ion-page class="m-cover-page">
     <MobileNavBar :title="isEditMode ? t('aiConfig.editConfig') : t('aiConfig.addConfig')" leading="none" solid>
       <template #start>
         <button type="button" class="m-btn edit-nav__cancel" @click="handleCancel">{{ t('common.cancel') }}</button>
@@ -574,7 +575,8 @@ useBackButton(10, () => {
 })
 
 // iOS 边缘右滑返回：有未保存的修改时关闭，只能点取消走确认
-useSwipeBackGuard(isDirty)
+// 模态式页面不支持侧滑返回，和 iOS 的全屏模态一样只能点「取消 / ✕」关闭，未保存时会先确认
+useSwipeBackGuard(() => true)
 
 // 保存配置
 const handleSave = async () => {
