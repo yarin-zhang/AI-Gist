@@ -155,18 +155,18 @@ describe('移动端侧滑返回的未保存保护', () => {
   })
 })
 
-describe('四个编辑类页面都接上了侧滑保护，条件和「取消 / 返回」的确认一致', () => {
+describe('编辑类页面是模态式页面：侧滑返回一直关闭，只能点「取消 / ✕」，未保存时先确认', () => {
   const read = (path: string) => readFileSync(resolve(process.cwd(), path), 'utf8')
 
   it.each([
-    ['src/renderer/pages/mobile/MobilePromptEditPage.vue', 'useSwipeBackGuard(dirty)', 'if (dirty.value) {'],
-    ['src/renderer/pages/mobile/MobileAIGeneratorPage.vue', 'useSwipeBackGuard(hasUnsavedResult)', 'if (!hasUnsavedResult()) return true'],
-    ['src/renderer/pages/mobile/MobileSystemPromptEditPage.vue', 'useSwipeBackGuard(isDirty)', 'if (isDirty.value) {'],
-    ['src/renderer/pages/mobile/MobileAIConfigEditPage.vue', 'useSwipeBackGuard(isDirty)', 'if (isDirty.value) {'],
-  ])('%s', (path, guardCall, confirmCondition) => {
+    ['src/renderer/pages/mobile/MobilePromptEditPage.vue', 'if (dirty.value) {'],
+    ['src/renderer/pages/mobile/MobileAIGeneratorPage.vue', 'if (!hasUnsavedResult()) return true'],
+    ['src/renderer/pages/mobile/MobileSystemPromptEditPage.vue', 'if (isDirty.value) {'],
+    ['src/renderer/pages/mobile/MobileAIConfigEditPage.vue', 'if (isDirty.value) {'],
+  ])('%s', (path, confirmCondition) => {
     const source = read(path)
     expect(source).toContain("import { useSwipeBackGuard } from '~/components/mobile/useSwipeBackGuard'")
-    expect(source).toContain(guardCall)
+    expect(source).toContain('useSwipeBackGuard(() => true)')
     expect(source).toContain(confirmCondition)
   })
 })
