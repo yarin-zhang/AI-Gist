@@ -50,6 +50,7 @@
         "@capacitor/assets": "^3.0.5",
         "@capacitor/camera": "^8.0.2",
         "@capacitor/cli": "^8.5.3",
+        "@capacitor/clipboard": "^8.0.1",
         "@capacitor/core": "^8.5.3",
         "@capacitor/filesystem": "^8.1.2",
         "@capacitor/ios": "^8.5.3",

@@ -117,14 +117,14 @@ describe('mobile prompt variable fill — 页面接线（wiring）检查', () =>
     expect(source).toContain('fillFormRef.value?.validateAndFocus()')
     expect(source).toContain("'promptWorkspace.completeRequired'")
     expect(source).toContain("'promptWorkspace.renderFailed'")
-    // 校验不通过必须 return，不能继续往下走到 clipboard.writeText
+    // 校验不通过必须 return，不能继续往下走到 copyTextToClipboard
     expect(source).toMatch(/if \(!valid \|\| rendered\.value\.error\) \{[\s\S]*?return\n\s*\}/)
   })
 
   it('复制的是替换变量后的最终文本（rendered.content），有变量时不会复制原始模板', () => {
     const source = read(DETAIL_PAGE)
     expect(source).toContain('const finalContent = hasVariables ? rendered.value.content : prompt.value.content')
-    expect(source).toContain('await navigator.clipboard.writeText(finalContent)')
+    expect(source).toContain('await copyTextToClipboard(finalContent)')
   })
 
   it('没有变量的普通提示词保持原样展示 content，不套用填写变量 UI', () => {

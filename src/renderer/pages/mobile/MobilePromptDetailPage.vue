@@ -159,6 +159,7 @@ import { useI18n } from '~/composables/useI18n'
 import { useAIConfigStatus } from '~/composables/useAIConfigStatus'
 import { api } from '~/lib/api'
 import { presentMobileToast } from '~/lib/utils/mobile-toast'
+import { copyTextToClipboard } from '~/lib/utils/clipboard'
 import { formatFriendlyDate } from '~/lib/utils/date'
 import { getLastUsedValues, recordPromptUsage } from '~/lib/utils/prompt-usage'
 import { getTagsArray } from '~/lib/utils/tag-colors'
@@ -395,7 +396,7 @@ const copyContent = async () => {
 
   copying.value = true
   try {
-    await navigator.clipboard.writeText(finalContent)
+    await copyTextToClipboard(finalContent)
     let recorded = false
     try {
       // 记录这次使用：填写值会在下次打开时预填，使用次数加一
@@ -441,7 +442,7 @@ const connectModel = () => {
 const copyRawTemplate = async () => {
   if (!prompt.value) return
   try {
-    await navigator.clipboard.writeText(prompt.value.content)
+    await copyTextToClipboard(prompt.value.content)
     showToast(t('mobilePrompt.rawTemplateCopied'))
   } catch {
     showToast(t('promptManagement.detailModal.copyFailed'), 'danger')
