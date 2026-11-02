@@ -3,13 +3,13 @@
     <MobileNavBar :title="t('dataBackup.title')" fallback="/tabs/settings" />
 
     <ion-content class="m-page-content">
-      <div class="m-body backup-body">
+      <div class="m-body m-body--tabbed backup-body">
         <p class="m-desc">{{ t('mobileSettings.backup.intro') }}</p>
 
         <section class="m-section">
           <span class="m-gt">{{ t('mobileSettings.backup.locationsTitle') }}</span>
           <div class="backup-locations">
-            <button type="button" class="m-card backup-location" @click="go('/mobile/settings/data-backup/local')">
+            <button type="button" class="m-card backup-location" @click="go('/tabs/settings/data-backup/local')">
               <span class="backup-location__head">
                 <span class="m-tile m-tile-lg m-tile--blue" aria-hidden="true"><ion-icon :icon="phonePortraitOutline" /></span>
                 <ion-icon :icon="chevronForward" class="backup-location__chev" aria-hidden="true" />
@@ -26,7 +26,7 @@
               :key="config.id"
               type="button"
               class="m-card backup-location"
-              @click="go(`/mobile/settings/data-backup/cloud/${config.id}`)"
+              @click="go(`/tabs/settings/data-backup/cloud/${config.id}`)"
             >
               <span class="backup-location__head">
                 <span class="m-tile m-tile-lg" :class="config.enabled ? 'm-tile--teal' : 'm-tile--grey'" aria-hidden="true">
@@ -48,7 +48,7 @@
               v-if="storageConfigs.length === 0"
               type="button"
               class="m-card backup-location"
-              @click="go('/mobile/settings/data-sync')"
+              @click="go('/tabs/settings/data-sync')"
             >
               <span class="backup-location__head">
                 <span class="m-tile m-tile-lg m-tile--soft" aria-hidden="true"><ion-icon :icon="addOutline" /></span>
@@ -290,7 +290,7 @@ const performImport = async (payload: unknown) => {
         message: t('cloudBackup.restoreDecisionDescription'),
         confirmText: t('dataSync.title')
       })
-      if (goToSync) go('/mobile/settings/data-sync')
+      if (goToSync) go('/tabs/settings/data-sync')
     }
   } catch (error) {
     console.error('导入完整备份失败:', error)

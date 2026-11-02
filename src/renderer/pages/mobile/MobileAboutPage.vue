@@ -3,7 +3,7 @@
     <MobileNavBar :title="t('settings.menus.about.title')" fallback="/tabs/settings" />
 
     <ion-content class="m-page-content">
-      <div class="m-body about-body">
+      <div class="m-body m-body--tabbed about-body">
         <div class="about-hero">
           <img :src="appIcon" class="about-hero__logo" :alt="t('about.appName')" />
           <h1 class="about-hero__name">{{ t('about.appName') }}</h1>

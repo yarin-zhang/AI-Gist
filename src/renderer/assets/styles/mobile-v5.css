@@ -1043,6 +1043,14 @@ html.ai-gist-mobile .mobile-tab-accessory:has(> [data-native-ui-projected]) .mob
   display: none;
 }
 
+/* 软键盘开着时隐藏底部导航，键盘收起、可视区域回到原位后再显示（见 lib/mobile/soft-keyboard.ts） */
+html.ai-gist-mobile ion-tabs > ion-tab-bar[data-keyboard-open],
+html.ai-gist-mobile .mobile-tab-search[data-keyboard-open],
+html.ai-gist-mobile .mobile-tab-accessory[data-keyboard-open] {
+  visibility: hidden;
+  pointer-events: none;
+}
+
 /*
  * 系统底栏（iOS 26+）：网页元素只提供位置、文字和选中态，不能有任何过渡——Native UI
  * 一旦检测到源元素在做 CSS 过渡，就会在动画期间退回网页渲染

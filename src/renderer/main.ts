@@ -215,6 +215,16 @@ async function startApp() {
       }
 
       if (PlatformDetector.isMobile()) {
+        // iOS 装 @capacitor/keyboard 是为了让键盘弹出时 WebView 缩小、底部导航跟着隐藏
+        // （见 lib/mobile/soft-keyboard.ts）。插件默认会去掉键盘上方带「完成」的工具栏，这里恢复成系统原样
+        const { Capacitor } = await import('@capacitor/core');
+        if (Capacitor.getPlatform() === 'ios') {
+          const { Keyboard } = await import('@capacitor/keyboard');
+          void Keyboard.setAccessoryBarVisible({ isVisible: true }).catch(error => {
+            console.warn('[Main] 恢复键盘工具栏失败:', error);
+          });
+        }
+
         const { App: CapApp } = await import('@capacitor/app');
         CapApp.addListener('appStateChange', ({ isActive }) => {
           if (isActive) {

@@ -199,7 +199,7 @@ const handleToggle = async (config: AIConfig, enabled: boolean, event?: Event) =
 
 // 查看配置
 const handleView = (config: AIConfig) => {
-  router.push(`/ai-config/${config.id}`)
+  router.push(`/tabs/ai-config/${config.id}`)
 }
 
 // 编辑配置

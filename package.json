@@ -112,6 +112,7 @@
         "zod": "^3.25.40"
     },
     "dependencies": {
+        "@capacitor/keyboard": "^8.0.6",
         "@langchain/anthropic": "^0.3.21",
         "@langchain/core": "^0.3.57",
         "@langchain/ollama": "^0.2.1",

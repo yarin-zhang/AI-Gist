@@ -29,6 +29,8 @@ describe('isTabRootPath — 是否是三个 Tab 根路径之一', () => {
 
   it('二级页面（提示词详情、设置子页面等）不是 Tab 根路径', () => {
     expect(isTabRootPath('/prompt/detail/4')).toBe(false)
+    expect(isTabRootPath('/tabs/prompts/4')).toBe(false)
+    expect(isTabRootPath('/tabs/settings/general')).toBe(false)
     expect(isTabRootPath('/prompt/create')).toBe(false)
     expect(isTabRootPath('/mobile/settings/general')).toBe(false)
     expect(isTabRootPath('/ai-config/create')).toBe(false)
@@ -44,6 +46,9 @@ describe('shouldResetFloatingNav — 悬浮导航条是否应该重置收起状�
 
   it('从 Tab 根页面离开去二级页面时不应该重置（issue #88 根因）', () => {
     expect(shouldResetFloatingNav('/tabs/prompts', '/prompt/detail/4')).toBe(false)
+    expect(shouldResetFloatingNav('/tabs/prompts', '/tabs/prompts/4')).toBe(false)
+    expect(shouldResetFloatingNav('/tabs/settings', '/tabs/settings/general')).toBe(false)
+    expect(shouldResetFloatingNav('/tabs/prompts/4', '/tabs/prompts')).toBe(false)
     expect(shouldResetFloatingNav('/tabs/prompts', '/prompt/create')).toBe(false)
     expect(shouldResetFloatingNav('/tabs/settings', '/mobile/settings/general')).toBe(false)
   })
