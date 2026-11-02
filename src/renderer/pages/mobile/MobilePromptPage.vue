@@ -174,6 +174,7 @@ import {
   alertController,
   onIonViewWillEnter,
   onIonViewWillLeave,
+  onIonViewDidLeave,
   onIonViewDidEnter
 } from '@ionic/vue'
 import {
@@ -211,6 +212,7 @@ import { usePromptCovers } from '~/components/mobile/prompt/usePromptCovers'
 import PromptCoverImage from '~/components/mobile/prompt/PromptCoverImage.vue'
 import { hasPendingPromptSearch, takePromptSearchRequest } from '~/lib/mobile/prompt-search-request'
 import { setPromptTabVisible } from '~/lib/mobile/tab-shell-state'
+import { isNativeTabBarEnabled } from '~/lib/mobile/native-tab-bar'
 
 const DEFAULT_SORT: MobilePromptSort = 'updatedAt'
 const VIEW_MODE_KEY = 'mobilePromptViewMode'
@@ -590,25 +592,48 @@ onMounted(async () => {
   await refreshAIConfigStatus()
 })
 
-// 离开页面时保存滚动位置。附件栏跟着这个页面的进出显示和隐藏，见 lib/mobile/tab-shell-state.ts
+// 离开页面时保存滚动位置。附件栏跟着这个页面的进出显示和隐藏，见 lib/mobile/tab-shell-state.ts：
+// 网页附件栏推进详情时要跟着转场淡出（见 lib/mobile/page-transitions.ts），转场结束后再移除。
+// iOS 26+ 的系统附件栏在转场期间被插件冻结，不跟着网页元素变，转场开始前就移除
+const isNativeAccessory = isNativeTabBarEnabled()
+
 onIonViewWillLeave(async () => {
   isPageActive = false
-  setPromptTabVisible(false)
+  if (isNativeAccessory) setPromptTabVisible(false)
   const scrollEl = await ionContentRef.value?.$el?.getScrollElement?.()
   savedScrollTop = scrollEl?.scrollTop ?? 0
 })
 
+onIonViewDidLeave(() => {
+  setPromptTabVisible(false)
+})
+
 onIonViewWillEnter(() => {
   isPageActive = true
-  setPromptTabVisible(true)
   refreshAIConfigStatus()
 })
 
+// 从详情返回时，插件还在收尾这次转场，这时挂上的附件栏会先显示网页的，立即藏起来，
+// 过几帧才换成系统的，闪一下。等两帧插件收完尾再挂上，和切 Tab 一样平滑交接
+const isReturningFromDetail = () => String(window.history.state?.forward ?? '').startsWith('/tabs/prompts/')
+const nextFrame = () => new Promise<void>(resolve => requestAnimationFrame(() => resolve()))
+const showAccessory = async () => {
+  if (isNativeAccessory && isReturningFromDetail()) {
+    await nextFrame()
+    await nextFrame()
+    if (!isPageActive) return
+  }
+  setPromptTabVisible(true)
+}
+
+// 附件栏等页面进入完成再出现：iOS 26+ 的系统附件栏一挂上就整个画出来，不跟着网页元素的
+// 透明度变，提前出现会盖在别的 Tab 或正在滑走的详情页上；页面进入后再出现，系统自己淡入
 // 离开期间的数据变化等页面切换完成再刷新：放在「即将进入」里做，重新读库和整列表
 // 重渲染会和切换抢主线程，点了 Tab 要先卡一下才切过去 (#512)。
 // 隐藏的页面会保留滚动位置（见 mobile.css）；不支持 content-visibility 的旧系统上
 // 页面被 display: none 过，滚动位置丢了才恢复
 onIonViewDidEnter(async () => {
+  void showAccessory()
   openRequestedSearch()
   if (pendingRealtimeRefresh) scheduleRealtimeRefresh()
   const scrollEl = await ionContentRef.value?.$el?.getScrollElement?.()

@@ -47,12 +47,24 @@ describe('附件栏跟着提示词页的进出显示', () => {
     expect(shell).not.toContain('v-if="isPromptsTab"')
   })
 
-  it('提示词页在 Tab 之间切换时设置可见性；二级页面盖上来时收不到离开事件，附件栏留在原处', () => {
+  it('提示词页进入完成才显示附件栏，离开完成才移除；iOS 26+ 的系统附件栏开始离开时就移除', () => {
     const page = source('src/renderer/pages/mobile/MobilePromptPage.vue')
     const willEnter = page.match(/onIonViewWillEnter\(\(\) => \{([\s\S]*?)\n\}\)/)?.[1] || ''
+    const didEnter = page.match(/onIonViewDidEnter\(async \(\) => \{([\s\S]*?)\n\}\)/)?.[1] || ''
     const willLeave = page.match(/onIonViewWillLeave\(async \(\) => \{([\s\S]*?)\n\}\)/)?.[1] || ''
-    expect(willEnter).toContain('setPromptTabVisible(true)')
-    expect(willLeave).toContain('setPromptTabVisible(false)')
+    const didLeave = page.match(/onIonViewDidLeave\(\(\) => \{([\s\S]*?)\n\}\)/)?.[1] || ''
+    expect(willEnter).not.toContain('setPromptTabVisible')
+    expect(didEnter).toContain('void showAccessory()')
+    expect(willLeave).toContain('if (isNativeAccessory) setPromptTabVisible(false)')
+    expect(didLeave).toContain('setPromptTabVisible(false)')
+  })
+
+  it('iOS 26+ 从详情返回时等插件收完尾再挂上附件栏', () => {
+    const page = source('src/renderer/pages/mobile/MobilePromptPage.vue')
+    const show = page.match(/const showAccessory = async \(\) => \{([\s\S]*?)\n\}/)?.[1] || ''
+    expect(show).toContain('if (isNativeAccessory && isReturningFromDetail())')
+    expect(show.match(/await nextFrame\(\)/g)).toHaveLength(2)
+    expect(page).toContain("String(window.history.state?.forward ?? '').startsWith('/tabs/prompts/')")
   })
 })
 

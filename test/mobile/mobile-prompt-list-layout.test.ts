@@ -20,7 +20,7 @@ describe('移动端提示词首页（V5-M-List / V5-M-ListRows）', () => {
   it('搜索框由底部导航的搜索按钮展开（从别的 Tab 点过来时等页面进入后再展开），「取消」清空并收起', () => {
     expect(promptPage).toContain('<div v-if="searchOpen" class="search-row">')
     expect(promptPage).toMatch(/const openRequestedSearch = \(\) => \{\s*if \(!takePromptSearchRequest\(\)\) return\s*searchOpen\.value = true/)
-    expect(promptPage).toMatch(/onIonViewDidEnter\(async \(\) => \{\s*openRequestedSearch\(\)/)
+    expect(promptPage).toMatch(/onIonViewDidEnter\(async \(\) => \{\s*void showAccessory\(\)\s*openRequestedSearch\(\)/)
     expect(promptPage).toMatch(/const closeSearch = \(\) => \{\s*searchOpen\.value = false/)
   })
 

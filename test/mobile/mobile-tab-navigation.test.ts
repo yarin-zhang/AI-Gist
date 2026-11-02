@@ -148,3 +148,51 @@ describe('键盘开着时隐藏底部导航', () => {
     expect(css).toMatch(/\.mobile-tab-accessory\[data-keyboard-open\] \{\s+visibility: hidden;/)
   })
 })
+
+describe('推进详情时附件栏跟着列表页离开', () => {
+  it('网页附件栏跟着转场往左移、淡出，返回时不做动画，等进入完成再淡入', async () => {
+    document.body.innerHTML = `
+      <ion-tabs>
+        <ion-router-outlet id="outlet"></ion-router-outlet>
+        <div class="mobile-tab-accessory" data-tab-root-accessory></div>
+      </ion-tabs>`
+    const added: unknown[] = []
+    const fake = {
+      addAnimation: (child: unknown) => { added.push(child); return fake }
+    }
+    vi.resetModules()
+    vi.doMock('@ionic/vue', async importOriginal => ({
+      ...(await importOriginal<typeof import('@ionic/vue')>()),
+      iosTransitionAnimation: () => fake,
+      mdTransitionAnimation: () => fake
+    }))
+    const { pageTransition } = await import('~/lib/mobile/page-transitions')
+    const baseEl = document.getElementById('outlet') as HTMLElement
+    const page = () => document.createElement('div')
+    pageTransition(baseEl, { mode: 'ios', direction: 'forward', enteringEl: page(), leavingEl: page() } as never)
+    expect(added).toHaveLength(1)
+    pageTransition(baseEl, { mode: 'ios', direction: 'back', enteringEl: page(), leavingEl: page() } as never)
+    expect(added).toHaveLength(1)
+    vi.doUnmock('@ionic/vue')
+    document.body.innerHTML = ''
+  })
+
+  it('附件栏标了 data-tab-root-accessory；网页附件栏出现时淡入，减弱动态效果时不淡入', () => {
+    const shell = read('src/renderer/pages/MobileMainPage.vue')
+    expect(shell).toMatch(/data-prompt-accessory\s+data-tab-root-accessory\s+:data-fade-in="isNativeTabBar \? undefined : 'true'"/)
+    const css = read('src/renderer/assets/styles/mobile-v5.css')
+    expect(css).toMatch(/\.mobile-tab-accessory\[data-fade-in\] \{\s+animation: mobile-tab-accessory-in 180ms ease-in-out;/)
+    expect(css).toMatch(/\.mobile-tab-accessory\[data-fade-in\] \{\s+animation: none;/)
+  })
+})
+
+describe('点当前 Tab 回到它的根页面', () => {
+  it('根页面没来过时（直接打开详情）由我们替换成根页面，来过就交回 Ionic', () => {
+    const shell = read('src/renderer/pages/MobileMainPage.vue')
+    const handler = shell.match(/const popToUnvisitedTabRoot = \(event: Event\) => \{([\s\S]*?)\n\}/)?.[1] || ''
+    expect(handler).toContain('visitedTabRoots.has(tab)')
+    expect(handler).toContain('event.stopPropagation()')
+    expect(handler).toContain("ionRouter.navigate(`/tabs/${tab}`, 'back', 'replace')")
+    expect(shell).toContain("tabBarRef.value?.$el.addEventListener('click', popToUnvisitedTabRoot, true)")
+  })
+})
