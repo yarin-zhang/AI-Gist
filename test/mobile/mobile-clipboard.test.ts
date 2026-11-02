@@ -1,7 +1,8 @@
 /**
- * Gitea #523：鸿蒙手机上的 Android APK 点复制完全没有反应。
+ * Gitea #523：鸿蒙手机上的 Android APK 点复制无效。
+ * Android WebView 在 Chromium 118 之前一律拒绝 navigator.clipboard.writeText，
  * 移动端复制统一走 copyTextToClipboard：App 里写系统剪贴板，浏览器里
- * navigator.clipboard 不可用、被拒或不返回时退回 execCommand，且一定在有限时间内结束。
+ * navigator.clipboard 不存在或被拒时退回 execCommand。
  */
 import { readFileSync } from 'node:fs'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -19,7 +20,7 @@ vi.mock('@capacitor/clipboard', () => ({
   Clipboard: { write: clipboardWrite }
 }))
 
-import { ASYNC_CLIPBOARD_TIMEOUT_MS, copyTextToClipboard } from '~/lib/utils/clipboard'
+import { copyTextToClipboard } from '~/lib/utils/clipboard'
 
 const originalClipboard = Object.getOwnPropertyDescriptor(navigator, 'clipboard')
 
@@ -49,7 +50,6 @@ beforeEach(() => {
 })
 
 afterEach(() => {
-  vi.useRealTimers()
   if (originalClipboard) Object.defineProperty(navigator, 'clipboard', originalClipboard)
   else delete (navigator as { clipboard?: unknown }).clipboard
   delete (document as { execCommand?: unknown }).execCommand
@@ -108,18 +108,6 @@ describe('copyTextToClipboard', () => {
     await copyTextToClipboard('denied')
 
     expect(copied).toEqual(['denied'])
-  })
-
-  it('navigator.clipboard 一直不返回时，超时后用 execCommand 复制，不会卡住', async () => {
-    vi.useFakeTimers()
-    setNavigatorClipboard({ writeText: vi.fn(() => new Promise<void>(() => undefined)) })
-    const { copied } = installExecCommand(true)
-
-    const pending = copyTextToClipboard('hang')
-    await vi.advanceTimersByTimeAsync(ASYNC_CLIPBOARD_TIMEOUT_MS)
-    await pending
-
-    expect(copied).toEqual(['hang'])
   })
 
   it('所有方式都失败时抛错，让调用方提示「复制失败」', async () => {

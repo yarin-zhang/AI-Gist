@@ -1,20 +1,16 @@
 import { Capacitor } from '@capacitor/core'
 import { Clipboard } from '@capacitor/clipboard'
 
-/** navigator.clipboard.writeText 最多等这么久，超时就改用 execCommand。 */
-export const ASYNC_CLIPBOARD_TIMEOUT_MS = 1500
-
 /**
  * 把一段文本写进系统剪贴板，成功时 resolve，失败时抛错。
  *
  * - iOS / Android App：走 Capacitor Clipboard 插件，直接写系统剪贴板
  *   （UIPasteboard / ClipboardManager），不经过 WebView 的 navigator.clipboard。
- *   Gitea #523：装在鸿蒙手机上的 Android APK 点复制完全没有反应。各家 WebView
- *   对异步剪贴板接口的支持不一致，系统剪贴板接口则是所有 Android 兼容系统都有的。
+ *   Android WebView 在 Chromium 118 之前一律拒绝 writeText（"Write permission denied."，
+ *   crbug.com/1271620），系统 WebView 停在旧版本的设备上复制必定失败（Gitea #523：
+ *   鸿蒙手机上的 APK 点复制无效）。写系统剪贴板不需要申请权限。
  * - 浏览器（Web 版的移动壳）：先用 navigator.clipboard.writeText；接口不存在
- *   （HTTP 部署不是安全上下文）、被拒绝或迟迟不返回时，改用 execCommand('copy')。
- *
- * 不管走哪条路，这个函数都会在有限时间内返回或抛错，调用方的「复制中」状态不会一直卡住。
+ *   （HTTP 部署不是安全上下文）或被拒绝时，改用 execCommand('copy')。
  */
 export const copyTextToClipboard = async (text: string): Promise<void> => {
   if (Capacitor.isNativePlatform()) {
@@ -28,7 +24,7 @@ export const copyTextToClipboard = async (text: string): Promise<void> => {
 
   if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
     try {
-      await withTimeout(navigator.clipboard.writeText(text), ASYNC_CLIPBOARD_TIMEOUT_MS)
+      await navigator.clipboard.writeText(text)
       return
     } catch (error) {
       console.warn('navigator.clipboard 写入失败，改用 execCommand:', error)
@@ -40,24 +36,9 @@ export const copyTextToClipboard = async (text: string): Promise<void> => {
   }
 }
 
-const withTimeout = <T>(promise: Promise<T>, timeoutMs: number) =>
-  new Promise<T>((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error(`Clipboard write timed out after ${timeoutMs}ms`)), timeoutMs)
-    promise.then(
-      value => {
-        clearTimeout(timer)
-        resolve(value)
-      },
-      error => {
-        clearTimeout(timer)
-        reject(error)
-      }
-    )
-  })
-
 /**
  * 旧式复制：选中一个看不见的 textarea 再执行 copy 命令。
- * 不要求安全上下文，HTTP 部署和不支持异步剪贴板接口的 WebView 都能用。
+ * 不要求安全上下文，HTTP 部署的 Web 版也能用。
  * 复制完把焦点和原来的选区还回去，不打断用户正在填写的输入框。
  */
 const copyWithExecCommand = (text: string): boolean => {
