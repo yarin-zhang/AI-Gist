@@ -3,7 +3,7 @@
     <MobileNavBar :title="t('settings.sections.general')" fallback="/tabs/settings" />
 
     <ion-content class="m-page-content">
-      <div class="m-body general-body">
+      <div class="m-body m-body--tabbed general-body">
         <section class="m-section">
           <span id="general-theme-title" class="m-gt">{{ t('appearance.theme') }}</span>
           <div class="theme-cards" role="radiogroup" aria-labelledby="general-theme-title">

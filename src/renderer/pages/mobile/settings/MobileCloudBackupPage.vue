@@ -1,13 +1,13 @@
 <template>
   <ion-page>
-    <MobileNavBar :title="t('dataBackup.cloudBackup')" fallback="/mobile/settings/data-backup" />
+    <MobileNavBar :title="t('dataBackup.cloudBackup')" fallback="/tabs/settings/data-backup" />
 
     <ion-content class="m-page-content">
       <ion-refresher slot="fixed" @ionRefresh="handleRefresh">
         <ion-refresher-content />
       </ion-refresher>
 
-      <div class="m-body cloud-body">
+      <div class="m-body m-body--tabbed cloud-body">
         <p class="m-desc">{{ t('dataBackup.cloudLocationDescription') }}</p>
 
         <button type="button" class="m-cta" :disabled="!config || busy.create" @click="createBackup">
@@ -216,7 +216,7 @@ const restoreBackup = async (backup: CloudBackupInfo) => {
         message: t('cloudBackup.restoreDecisionDescription'),
         confirmText: t('dataSync.title')
       })
-      if (goToSync) void router.push('/mobile/settings/data-sync')
+      if (goToSync) void router.push('/tabs/settings/data-sync')
     }
   } catch (error) {
     console.error('恢复云端备份失败:', error)

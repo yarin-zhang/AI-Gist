@@ -19,7 +19,7 @@
         <ion-spinner name="crescent" />
       </div>
 
-      <div v-else-if="config" class="m-body detail-body">
+      <div v-else-if="config" class="m-body m-body--tabbed detail-body">
         <!-- 头部：服务商方块 + 名称 + 状态标记 -->
         <div class="detail-head">
           <ProviderTile :visual="visual" size="md" :variant="config.enabled ? 'soft' : 'muted'" />

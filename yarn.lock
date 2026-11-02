@@ -311,6 +311,15 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@capacitor/keyboard@npm:^8.0.6":
+  version: 8.0.6
+  resolution: "@capacitor/keyboard@npm:8.0.6"
+  peerDependencies:
+    "@capacitor/core": ">=8.0.0"
+  checksum: 10c0/00f0599f2ffe08e9fc09c0fdcd0a3d3ef27099fb91f246a2dfcc102407006f027dc640eec0d017359c6ec4b5b18ef608d35df271e9ccdde0fe1b1352b8cbdc17
+  languageName: node
+  linkType: hard
+
 "@capacitor/preferences@npm:^8.0.1":
   version: 8.0.1
   resolution: "@capacitor/preferences@npm:8.0.1"
@@ -3057,6 +3066,7 @@ __metadata:
     "@capacitor/core": "npm:^8.5.3"
     "@capacitor/filesystem": "npm:^8.1.2"
     "@capacitor/ios": "npm:^8.5.3"
+    "@capacitor/keyboard": "npm:^8.0.6"
     "@capacitor/preferences": "npm:^8.0.1"
     "@capacitor/share": "npm:^8.0.1"
     "@capacitor/splash-screen": "npm:^8.0.1"

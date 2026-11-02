@@ -209,7 +209,7 @@ const buildConfigPayload = () => ({
 
 const close = () => {
   if (window.history.length > 1) router.back()
-  else void router.replace('/mobile/settings/data-sync')
+  else void router.replace('/tabs/settings/data-sync')
 }
 
 const loadConfig = async () => {

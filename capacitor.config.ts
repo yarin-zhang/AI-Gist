@@ -19,6 +19,10 @@ const config: CapacitorConfig = {
     ],
   },
   plugins: {
+    // iOS：键盘出来时只缩小 ion-app，WebView 不变（原因见 src/renderer/lib/mobile/soft-keyboard.ts）
+    Keyboard: {
+      resize: 'ionic',
+    },
     SplashScreen: {
       launchAutoHide: false,   // 由代码手动调用 SplashScreen.hide() 控制隐藏时机
       fadeOutDuration: 300,

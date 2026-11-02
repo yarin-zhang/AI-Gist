@@ -661,6 +661,16 @@ onUnmounted(() => {
   background: transparent;
 }
 
+/* 详情页在「提示词」Tab 里，底栏常驻：底部面板抬到底栏上方 */
+ion-tabs .use-footer {
+  padding-bottom: calc(var(--m-nav-bottom) + var(--m-nav-row) + 8px);
+}
+
+/* 键盘开着时底栏已经隐藏，面板直接贴着键盘 */
+html[data-soft-keyboard] ion-tabs .use-footer {
+  padding-bottom: 0;
+}
+
 .plain-panel {
   gap: 4px;
   /* 固定在底部，不在 ion-content 的滚动层里：横屏刘海那一侧、iPhone Duo 的竖条那一侧要单独让开 */
