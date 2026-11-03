@@ -22,8 +22,9 @@
         谁占左边由是否已配置 AI 决定，逻辑见 lib/mobile/floating-prompt-actions.ts。
         模型、设置两个 Tab 不显示附件栏（Gitea issue #59）。它跟着提示词页自己的进出显示，
         不看路由（原因见 lib/mobile/tab-shell-state.ts）。在 Tab 里推进详情时它跟着列表页
-        淡出、返回时淡入（data-tab-root-accessory，见 lib/mobile/page-transitions.ts）；
-        模态式页面盖上来时它留在原处被一起盖住。
+        淡出、返回和侧滑返回时淡入，网页附件栏在详情页底下收起（data-parked）而不移除
+        （data-tab-root-accessory，见 lib/mobile/page-transitions.ts）；模态式页面盖上来时
+        它留在原处被一起盖住。
         搜索按钮在所有 Tab 上都有，点了回到提示词页并展开搜索框。
 
         iOS 26+ 上它们都交给系统渲染：附件栏整体由 ios-native-ui.ts 里的
@@ -40,6 +41,10 @@
         data-prompt-accessory
         data-tab-root-accessory
         :data-fade-in="isNativeTabBar ? undefined : 'true'"
+        :data-parked="isPromptAccessoryParked ? 'true' : undefined"
+        :data-awaiting-native="isPromptAccessoryAwaitingNative ? 'true' : undefined"
+        :inert="isPromptAccessoryParked"
+        :aria-hidden="isPromptAccessoryParked ? 'true' : undefined"
         :data-nav-minimized="isNavMinimized ? 'true' : undefined"
         :data-keyboard-open="softKeyboardOpen ? 'true' : undefined"
       >
@@ -136,7 +141,12 @@ import {
 import { shouldResetFloatingNav } from '~/lib/mobile/floating-nav-reset'
 import { isNativeTabBarEnabled, isVerticalBarsActive } from '~/lib/mobile/native-tab-bar'
 import { requestPromptSearch } from '~/lib/mobile/prompt-search-request'
-import { isPromptTabVisible, tabOfPath } from '~/lib/mobile/tab-shell-state'
+import {
+  isPromptAccessoryAwaitingNative,
+  isPromptAccessoryParked,
+  isPromptTabVisible,
+  tabOfPath
+} from '~/lib/mobile/tab-shell-state'
 import { trackSoftKeyboard } from '~/lib/mobile/soft-keyboard'
 import { useCloudSyncResultNotices } from '~/composables/useCloudSyncResultNotices'
 import { presentMobileToast } from '~/lib/utils/mobile-toast'

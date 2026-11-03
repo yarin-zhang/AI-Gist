@@ -150,7 +150,7 @@ describe('键盘开着时隐藏底部导航', () => {
 })
 
 describe('推进详情时附件栏跟着列表页离开', () => {
-  it('网页附件栏跟着转场往左移、淡出，返回时不做动画，等进入完成再淡入', async () => {
+  it('网页附件栏只在所属根页面离开和回来时动：推进时淡出，返回和侧滑返回时淡入', async () => {
     document.body.innerHTML = `
       <ion-tabs>
         <ion-router-outlet id="outlet"></ion-router-outlet>
@@ -168,13 +168,31 @@ describe('推进详情时附件栏跟着列表页离开', () => {
     }))
     const { pageTransition } = await import('~/lib/mobile/page-transitions')
     const baseEl = document.getElementById('outlet') as HTMLElement
-    const page = () => document.createElement('div')
-    pageTransition(baseEl, { mode: 'ios', direction: 'forward', enteringEl: page(), leavingEl: page() } as never)
-    expect(added).toHaveLength(1)
-    pageTransition(baseEl, { mode: 'ios', direction: 'back', enteringEl: page(), leavingEl: page() } as never)
-    expect(added).toHaveLength(1)
+    const page = (owner = false) => {
+      const el = document.createElement('div')
+      if (owner) el.setAttribute('data-tab-root-accessory-owner', '')
+      return el
+    }
+    const run = (direction: string, enteringEl: HTMLElement, leavingEl: HTMLElement) =>
+      pageTransition(baseEl, { mode: 'ios', direction, enteringEl, leavingEl } as never)
+    run('forward', page(), page(true))
+    run('back', page(true), page())
+    expect(added).toHaveLength(2)
+    // 附件栏收起时在别的 Tab 里推进、返回，不碰它
+    run('forward', page(), page())
+    run('back', page(), page())
+    expect(added).toHaveLength(2)
     vi.doUnmock('@ionic/vue')
     document.body.innerHTML = ''
+  })
+
+  it('收起状态靠 CSS 保持透明，转场不留内联样式，侧滑取消后也不会冒出来', () => {
+    const transitions = read('src/renderer/lib/mobile/page-transitions.ts')
+    expect(transitions).not.toContain('.afterStyles(')
+    const css = read('src/renderer/assets/styles/mobile-v5.css')
+    expect(css).toMatch(/\.mobile-tab-accessory\[data-parked\] \{\s+opacity: 0;\s+pointer-events: none;/)
+    const shell = read('src/renderer/pages/MobileMainPage.vue')
+    expect(shell).toContain(':inert="isPromptAccessoryParked"')
   })
 
   it('附件栏标了 data-tab-root-accessory；网页附件栏出现时淡入，减弱动态效果时不淡入', () => {

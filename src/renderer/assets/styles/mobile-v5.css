@@ -870,6 +870,17 @@ html.ai-gist-mobile .mobile-tab-accessory[data-fade-in] {
   animation: mobile-tab-accessory-in 180ms ease-in-out;
 }
 
+/* 收起在详情页底下：返回和侧滑返回的转场会盖过这里的透明度，让它跟着列表页淡入 */
+html.ai-gist-mobile .mobile-tab-accessory[data-parked] {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* 等系统附件栏接管：不能是 0，插件会当成不可见、不去投影（见 tab-shell-state.ts） */
+html.ai-gist-mobile .mobile-tab-accessory[data-awaiting-native] {
+  opacity: 0.01;
+}
+
 @keyframes mobile-tab-accessory-in {
   from {
     opacity: 0;

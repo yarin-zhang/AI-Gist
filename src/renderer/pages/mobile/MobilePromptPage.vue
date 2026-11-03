@@ -1,5 +1,5 @@
 <template>
-  <ion-page>
+  <ion-page ref="ionPageRef" data-tab-root-accessory-owner>
     <ion-content ref="ionContentRef" class="m-page-content" :fullscreen="true" :scroll-events="true">
       <!-- 下拉刷新 -->
       <ion-refresher slot="fixed" @ionRefresh="handleRefresh">
@@ -211,7 +211,12 @@ import {
 import { usePromptCovers } from '~/components/mobile/prompt/usePromptCovers'
 import PromptCoverImage from '~/components/mobile/prompt/PromptCoverImage.vue'
 import { hasPendingPromptSearch, takePromptSearchRequest } from '~/lib/mobile/prompt-search-request'
-import { setPromptTabVisible } from '~/lib/mobile/tab-shell-state'
+import {
+  awaitNativePromptAccessory,
+  isPromptAccessoryParked,
+  parkPromptAccessory,
+  setPromptTabVisible
+} from '~/lib/mobile/tab-shell-state'
 import { isNativeTabBarEnabled } from '~/lib/mobile/native-tab-bar'
 
 const DEFAULT_SORT: MobilePromptSort = 'updatedAt'
@@ -593,37 +598,56 @@ onMounted(async () => {
 })
 
 // 离开页面时保存滚动位置。附件栏跟着这个页面的进出显示和隐藏，见 lib/mobile/tab-shell-state.ts：
-// 网页附件栏推进详情时要跟着转场淡出（见 lib/mobile/page-transitions.ts），转场结束后再移除。
+// 网页附件栏推进详情时收起，跟着转场淡出，返回时淡入（见 lib/mobile/page-transitions.ts）。
 // iOS 26+ 的系统附件栏在转场期间被插件冻结，不跟着网页元素变，转场开始前就移除
 const isNativeAccessory = isNativeTabBarEnabled()
 
 onIonViewWillLeave(async () => {
   isPageActive = false
   if (isNativeAccessory) setPromptTabVisible(false)
+  else if (router.currentRoute.value.path.startsWith('/tabs/prompts/')) parkPromptAccessory(true)
   const scrollEl = await ionContentRef.value?.$el?.getScrollElement?.()
   savedScrollTop = scrollEl?.scrollTop ?? 0
 })
 
 onIonViewDidLeave(() => {
-  setPromptTabVisible(false)
+  if (!isPromptAccessoryParked.value) setPromptTabVisible(false)
 })
+
+// 侧滑返回松手后，Ionic 先结束转场、再异步改路由，Vue 的进入钩子要晚几帧。转场一结束 Ionic
+// 就在页面元素上派发 ionViewDidEnter，在这里马上展开，免得附件栏淡入后又闪回透明
+const ionPageRef = ref<{ $el: HTMLElement } | null>(null)
+const unparkAccessory = () => parkPromptAccessory(false)
+onMounted(() => ionPageRef.value?.$el.addEventListener('ionViewDidEnter', unparkAccessory))
+onUnmounted(() => ionPageRef.value?.$el.removeEventListener('ionViewDidEnter', unparkAccessory))
 
 onIonViewWillEnter(() => {
   isPageActive = true
   refreshAIConfigStatus()
 })
 
-// 从详情返回时，插件还在收尾这次转场，这时挂上的附件栏会先显示网页的，立即藏起来，
-// 过几帧才换成系统的，闪一下。等两帧插件收完尾再挂上，和切 Tab 一样平滑交接
+// iOS 26+ 从详情返回时，插件还在收尾这次转场，这时挂上的附件栏会先显示网页的，立即藏起来，
+// 过几帧才换成系统的，闪一下。等两帧插件收完尾再挂上，网页的先几乎透明（见
+// tab-shell-state.ts 的 awaitNativePromptAccessory），看到的只是系统附件栏淡入
 const isReturningFromDetail = () => String(window.history.state?.forward ?? '').startsWith('/tabs/prompts/')
 const nextFrame = () => new Promise<void>(resolve => requestAnimationFrame(() => resolve()))
 const showAccessory = async () => {
-  if (isNativeAccessory && isReturningFromDetail()) {
-    await nextFrame()
-    await nextFrame()
-    if (!isPageActive) return
+  if (!isNativeAccessory || !isReturningFromDetail()) {
+    parkPromptAccessory(false)
+    setPromptTabVisible(true)
+    return
   }
+  await nextFrame()
+  await nextFrame()
+  if (!isPageActive) return
+  awaitNativePromptAccessory(true)
   setPromptTabVisible(true)
+  // 系统附件栏接管后恢复网页的；插件一直没接管（例如图标还没加载）也不会一直透明
+  for (let frame = 0; frame < 30; frame++) {
+    await nextFrame()
+    if (document.querySelector('[data-tab-root-accessory][data-native-ui-projected]')) break
+  }
+  awaitNativePromptAccessory(false)
 }
 
 // 附件栏等页面进入完成再出现：iOS 26+ 的系统附件栏一挂上就整个画出来，不跟着网页元素的
