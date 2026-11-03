@@ -13,7 +13,7 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { isPromptTabVisible, setPromptTabVisible, tabOfPath } from '~/lib/mobile/tab-shell-state'
+import { isPromptAccessoryParked, isPromptTabVisible, parkPromptAccessory, setPromptTabVisible, tabOfPath } from '~/lib/mobile/tab-shell-state'
 
 const source = (path: string) => readFileSync(resolve(process.cwd(), path), 'utf8')
 
@@ -56,15 +56,34 @@ describe('附件栏跟着提示词页的进出显示', () => {
     expect(willEnter).not.toContain('setPromptTabVisible')
     expect(didEnter).toContain('void showAccessory()')
     expect(willLeave).toContain('if (isNativeAccessory) setPromptTabVisible(false)')
-    expect(didLeave).toContain('setPromptTabVisible(false)')
+    expect(willLeave).toContain("else if (router.currentRoute.value.path.startsWith('/tabs/prompts/')) parkPromptAccessory(true)")
+    expect(didLeave).toContain('if (!isPromptAccessoryParked.value) setPromptTabVisible(false)')
   })
 
-  it('iOS 26+ 从详情返回时等插件收完尾再挂上附件栏', () => {
+  it('隐藏时一并取消收起；侧滑返回松手、转场一结束就展开', () => {
+    setPromptTabVisible(true)
+    parkPromptAccessory(true)
+    expect(isPromptAccessoryParked.value).toBe(true)
+    setPromptTabVisible(false)
+    expect(isPromptAccessoryParked.value).toBe(false)
+    const page = source('src/renderer/pages/mobile/MobilePromptPage.vue')
+    expect(page).toContain('<ion-page ref="ionPageRef" data-tab-root-accessory-owner>')
+    expect(page).toContain("ionPageRef.value?.$el.addEventListener('ionViewDidEnter', unparkAccessory)")
+  })
+
+  it('iOS 26+ 从详情返回时等插件收完尾再挂上附件栏，网页的先几乎透明，系统接管后恢复', () => {
     const page = source('src/renderer/pages/mobile/MobilePromptPage.vue')
     const show = page.match(/const showAccessory = async \(\) => \{([\s\S]*?)\n\}/)?.[1] || ''
-    expect(show).toContain('if (isNativeAccessory && isReturningFromDetail())')
-    expect(show.match(/await nextFrame\(\)/g)).toHaveLength(2)
+    expect(show).toContain('if (!isNativeAccessory || !isReturningFromDetail())')
+    expect(show.match(/await nextFrame\(\)/g)).toHaveLength(3)
+    expect(show).toContain('awaitNativePromptAccessory(true)')
+    expect(show).toContain("document.querySelector('[data-tab-root-accessory][data-native-ui-projected]')")
+    expect(show).toMatch(/for \(let frame = 0; frame < 30; frame\+\+\)/)
     expect(page).toContain("String(window.history.state?.forward ?? '').startsWith('/tabs/prompts/')")
+    const shell = source('src/renderer/pages/MobileMainPage.vue')
+    expect(shell).toContain(':data-awaiting-native="isPromptAccessoryAwaitingNative ? \'true\' : undefined"')
+    // 透明度不能是 0，插件会当成不可见、不去投影
+    expect(source('src/renderer/assets/styles/mobile-v5.css')).toMatch(/\.mobile-tab-accessory\[data-awaiting-native\] \{\s+opacity: 0\.01;/)
   })
 })
 
