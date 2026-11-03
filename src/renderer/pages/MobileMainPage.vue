@@ -21,7 +21,9 @@
         附件栏只在提示词 Tab 上出现，左边长按钮、右边「+」圆按钮（见 Gitea issue #7），
         谁占左边由是否已配置 AI 决定，逻辑见 lib/mobile/floating-prompt-actions.ts。
         模型、设置两个 Tab 不显示附件栏（Gitea issue #59）。它跟着提示词页自己的进出显示，
-        不看路由，二级页面盖上来时随底栏一起滑走（原因见 lib/mobile/tab-shell-state.ts）。
+        不看路由（原因见 lib/mobile/tab-shell-state.ts）。在 Tab 里推进详情时它跟着列表页
+        淡出、返回时淡入（data-tab-root-accessory，见 lib/mobile/page-transitions.ts）；
+        模态式页面盖上来时它留在原处被一起盖住。
         搜索按钮在所有 Tab 上都有，点了回到提示词页并展开搜索框。
 
         iOS 26+ 上它们都交给系统渲染：附件栏整体由 ios-native-ui.ts 里的
@@ -36,6 +38,8 @@
         slot="bottom"
         class="mobile-tab-accessory"
         data-prompt-accessory
+        data-tab-root-accessory
+        :data-fade-in="isNativeTabBar ? undefined : 'true'"
         :data-nav-minimized="isNavMinimized ? 'true' : undefined"
         :data-keyboard-open="softKeyboardOpen ? 'true' : undefined"
       >
@@ -118,7 +122,8 @@ import {
   IonTabButton,
   IonIcon,
   IonLabel,
-  IonRouterOutlet
+  IonRouterOutlet,
+  useIonRouter
 } from '@ionic/vue'
 import { add, cube, documentText, search, settings, sparkles } from 'ionicons/icons'
 import { useI18n } from '~/composables/useI18n'
@@ -213,6 +218,31 @@ watch(
   }
 )
 
+// ------------------------------------------------------------------
+// 点当前 Tab 回到它的根页面
+// Ionic 靠历史记录回去：router.go 退到这个 Tab 历史里的第一条。直接打开详情页（重新加载、
+// 应用内深链）时历史里没有根页面，点了没有反应。这种情况下按返回的方向替换成根页面；
+// 根页面来过就交回给 Ionic，保留正常的历史。在捕获阶段拦下，免得 Ionic 再处理一遍。
+// ------------------------------------------------------------------
+const ionRouter = useIonRouter()
+const visitedTabRoots = new Set<string>()
+
+watch(
+  () => route.path,
+  path => {
+    const tab = tabOfPath(path)
+    if (tab) visitedTabRoots.add(tab)
+  },
+  { immediate: true }
+)
+
+const popToUnvisitedTabRoot = (event: Event) => {
+  const tab = (event.target as Element | null)?.closest<HTMLElement & { tab?: string }>('ion-tab-button')?.tab
+  if (!tab || visitedTabRoots.has(tab) || !router.currentRoute.value.path.startsWith(`/tabs/${tab}/`)) return
+  event.stopPropagation()
+  ionRouter.navigate(`/tabs/${tab}`, 'back', 'replace')
+}
+
 // 搜索框属于提示词页；从别的 Tab 点过来时先切回去，页面进入后再取走这次请求
 const openPromptSearch = () => {
   requestPromptSearch()
@@ -264,6 +294,7 @@ onMounted(() => {
     document.addEventListener('ionScroll', handleIonScroll as EventListener)
   }
   tabBarRef.value?.$el.addEventListener('ionTabBarChanged', keepCurrentTabSelected)
+  tabBarRef.value?.$el.addEventListener('click', popToUnvisitedTabRoot, true)
   refreshAIConfigStatus()
 })
 
@@ -272,6 +303,7 @@ onUnmounted(() => {
   document.documentElement.removeAttribute('data-soft-keyboard')
   document.removeEventListener('ionScroll', handleIonScroll as EventListener)
   tabBarRef.value?.$el.removeEventListener('ionTabBarChanged', keepCurrentTabSelected)
+  tabBarRef.value?.$el.removeEventListener('click', popToUnvisitedTabRoot, true)
   unsubscribeAIConfigChanges()
 })
 

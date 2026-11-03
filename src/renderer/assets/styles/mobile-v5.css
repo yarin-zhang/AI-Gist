@@ -865,6 +865,17 @@ html.ai-gist-mobile .mobile-tab-accessory {
   transition: bottom 240ms ease, height 240ms ease;
 }
 
+/* 网页附件栏出现时淡入，和 iOS 26+ 系统附件栏的 180ms 淡入一致（系统的由插件自己处理） */
+html.ai-gist-mobile .mobile-tab-accessory[data-fade-in] {
+  animation: mobile-tab-accessory-in 180ms ease-in-out;
+}
+
+@keyframes mobile-tab-accessory-in {
+  from {
+    opacity: 0;
+  }
+}
+
 html.ai-gist-mobile .mobile-tab-accessory__primary {
   display: flex;
   flex: 1;
@@ -1069,5 +1080,9 @@ html.ai-gist-mobile.ai-gist-native-tabs .mobile-tab-search {
   html.ai-gist-mobile .mobile-tab-accessory,
   html.ai-gist-mobile .mobile-tab-search {
     transition: none;
+  }
+
+  html.ai-gist-mobile .mobile-tab-accessory[data-fade-in] {
+    animation: none;
   }
 }
