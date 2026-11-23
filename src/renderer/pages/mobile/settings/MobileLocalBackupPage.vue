@@ -202,13 +202,12 @@ const retentionOptions = computed(() =>
 
 const formatFriendly = (value: string) => formatFriendlyDate(value, locale.value, { withTime: true })
 
-// 版本的副标题：提示词数量（备份内容可读时）+ 文件大小
+// 版本的副标题：提示词数量（知道时）+ 文件大小
 const describeBackup = (backup: LocalBackupInfo) => {
-  const prompts = (backup.payload as { data?: { prompts?: unknown } } | undefined)?.data?.prompts
   const size = formatSize(backup.size)
-  return Array.isArray(prompts)
-    ? `${t('mobileSettings.backup.promptCount', { count: prompts.length })} · ${size}`
-    : size
+  return backup.promptCount === undefined
+    ? size
+    : `${t('mobileSettings.backup.promptCount', { count: backup.promptCount })} · ${size}`
 }
 
 const loadSettings = async () => {
