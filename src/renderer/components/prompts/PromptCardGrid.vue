@@ -26,6 +26,7 @@
             </NButton>
           </NDropdown>
         </div>
+        <PromptCardCover v-if="hasCover(prompt)" :prompt="prompt" class="prompt-card__cover" />
         <div class="prompt-card__snippet"><PromptSnippet :content="prompt.content" /></div>
         <div class="prompt-card__foot">
           <span class="prompt-card__taxonomy">
@@ -55,6 +56,8 @@ import UiEmptyState from '@/components/ui/UiEmptyState.vue'
 import UiKbd from '@/components/ui/UiKbd.vue'
 import { usePromptLibraryFilters } from '@/composables/prompt/usePromptLibraryFilters'
 import { usePromptMenu, type PromptMenuAction } from '@/composables/prompt/usePromptMenu'
+import { usePromptCovers } from '@/components/mobile/prompt/usePromptCovers'
+import PromptCardCover from './PromptCardCover.vue'
 import PromptSnippet from './PromptSnippet.vue'
 
 const PAGE_SIZE = 60
@@ -77,6 +80,8 @@ const { filters } = usePromptLibraryFilters()
 const menu = usePromptMenu(props.canSetShortcut, () => props.categories)
 const limit = ref(PAGE_SIZE)
 const visible = computed(() => props.prompts.slice(0, limit.value))
+// 只给已经显示出来的卡片生成封面，按顺序排队，靠前的先出来
+const { hasCover } = usePromptCovers(() => visible.value)
 const categoryById = computed(() => new Map(props.categories.map(item => [item.id, item])))
 const category = (prompt: PromptWithRelations) => (prompt.categoryId ? categoryById.value.get(prompt.categoryId) : undefined)
 const categoryName = (prompt: PromptWithRelations) => category(prompt)?.name || t('promptLibrary.uncategorized')
@@ -189,6 +194,12 @@ watch(() => JSON.stringify([filters.query, filters.scope, filters.categoryId, fi
 .prompt-card:hover .prompt-card__more,
 .prompt-card:focus-within .prompt-card__more {
   opacity: 1;
+}
+
+.prompt-card__cover {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: var(--radius-control);
 }
 
 .prompt-card__snippet {

@@ -57,7 +57,7 @@
         </button>
 
         <button v-for="prompt in filtered" :key="prompt.id" type="button" role="option"
-          class="library-item" :class="{ 'is-active': !draft && prompt.id === selectedId, 'is-checked': isChecked(prompt) }"
+          class="library-item" :class="{ 'is-active': !draft && prompt.id === selectedId, 'is-checked': isChecked(prompt), 'has-thumbnail': hasCover(prompt) }"
           :aria-selected="!draft && prompt.id === selectedId" :tabindex="prompt.id === tabStopId ? 0 : -1"
           @click="handleItemClick(prompt)">
           <span class="library-item__title">
@@ -69,6 +69,7 @@
             <NIcon v-else-if="prompt.isFavorite" :size="12" class="library-item__star" :aria-label="t('promptLibrary.favorited')">
               <Star />
             </NIcon>
+            <PromptCardCover v-if="hasCover(prompt)" :prompt="prompt" class="library-item__thumbnail" />
           </span>
           <span class="library-item__meta">{{ itemMeta(prompt) }}</span>
         </button>
@@ -103,10 +104,12 @@ import UiKbd from '@/components/ui/UiKbd.vue'
 import UiSegmented from '@/components/ui/UiSegmented.vue'
 import UiStatusDot from '@/components/ui/UiStatusDot.vue'
 import { usePromptLibraryFilters } from '@/composables/prompt/usePromptLibraryFilters'
+import { usePromptCovers } from '@/components/mobile/prompt/usePromptCovers'
 import { filterPromptLibrary } from '@/lib/utils/prompt-library'
 import { getActivePromptVariables } from '@/lib/utils/prompt-template'
 import { displayShortcutHint } from '@/lib/utils/accelerator'
 import { isImeComposing } from '@/lib/utils/ime'
+import PromptCardCover from './PromptCardCover.vue'
 import type { PromptDisplayMode } from './types'
 
 const props = withDefaults(defineProps<{
@@ -162,6 +165,7 @@ const filtered = computed(() => {
   if (!item || list.some(prompt => prompt.id === item.id)) return list
   return [...list.slice(0, kept.value!.index), item, ...list.slice(kept.value!.index)]
 })
+const { hasCover } = usePromptCovers(() => filtered.value)
 // Tab 进列表时落在哪一条：新建时是草稿行，否则是选中的提示词，它不在结果里时是第一条
 const tabStopId = computed(() => {
   if (props.draft) return null
@@ -427,6 +431,8 @@ defineExpose({ focusSearch: () => searchRef.value?.focus() })
   align-items: center;
   gap: 6px;
   min-width: 0;
+  /* 列表项是纵向 flex、左对齐，不限宽的话长标题不会省略，会把星标挤出可见区域 */
+  max-width: 100%;
   font-size: var(--font-size-base);
   font-weight: var(--font-weight-medium);
   line-height: 1.4;
@@ -447,6 +453,22 @@ defineExpose({ focusSearch: () => searchRef.value?.focus() })
 .library-item__tag {
   height: 18px;
   padding: 0 5px;
+}
+
+/* 缩略图靠右，跨标题和说明两行垂直居中，有图的行和没图的行一样高 */
+.library-item.has-thumbnail {
+  position: relative;
+  padding-right: 52px;
+}
+
+.library-item__thumbnail {
+  position: absolute;
+  top: 50%;
+  right: 10px;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-control);
+  transform: translateY(-50%);
 }
 
 .library-item__star {
