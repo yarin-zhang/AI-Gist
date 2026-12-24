@@ -20,6 +20,8 @@ const WEB_BACKUPS_KEY = 'ai-gist:web:local-backups';
 const WEB_BACKUP_DB_NAME = 'ai-gist-local-backups';
 const WEB_BACKUP_STORE_NAME = 'backups';
 const LOCAL_BACKUP_DIRECTORY = 'backups';
+const BACKUP_IO_CHUNK_SIZE = 256 * 1024;
+const BACKUP_METADATA_READ_SIZE = 16 * 1024;
 
 export interface LocalBackupInfo {
   id: string;
@@ -30,11 +32,14 @@ export interface LocalBackupInfo {
   backupType?: BackupType;
   trigger?: string;
   dataChecksum?: string;
+  /** 备份里的提示词数量。移动端的大备份不随列表读正文，靠它显示数量。 */
+  promptCount?: number;
   payload?: BackupPayload | Record<string, any>;
 }
 
 export interface LocalBackupRepository {
   list(): Promise<LocalBackupInfo[]>;
+  read?(backup: LocalBackupInfo): Promise<LocalBackupInfo['payload']>;
   write(payload: BackupPayload): Promise<LocalBackupInfo>;
   delete(backup: LocalBackupInfo): Promise<void>;
   openDirectory?(): Promise<void>;
@@ -138,7 +143,11 @@ export class LocalBackupService {
     const latest = backups[0];
     const reusable = latest && (options.reuse !== 'manual' || latest.backupType !== 'automatic');
 
-    if (reusable && await this.backupMatches(latest, data, dataChecksum)) {
+    const unchanged = reusable && await this.backupMatches(latest, data, dataChecksum).catch(error => {
+      console.warn('无法复用上一份本地备份:', error);
+      return false;
+    });
+    if (unchanged) {
       const deletedCount = options.retention === undefined
         ? 0
         : await this.pruneAutomatic(options.retention, backups);
@@ -162,7 +171,7 @@ export class LocalBackupService {
     const writtenBackup = await this.repository.write(payload);
     let backup: LocalBackupInfo | undefined;
     try {
-      backup = (await this.repository.list()).find(item => item.id === payload.id);
+      backup = this.repository.read ? writtenBackup : (await this.repository.list()).find(item => item.id === payload.id);
       if (!backup || !await this.backupMatches(backup, data, dataChecksum)) {
         throw new Error('本地备份写入后校验失败');
       }
@@ -195,9 +204,15 @@ export class LocalBackupService {
 
   async restore(backupId: string): Promise<boolean> {
     const backup = (await this.list()).find(item => item.id === backupId);
-    if (!backup?.payload) throw new LocalBackupRestoreError('备份不存在或内容不可读');
+    let payload: LocalBackupInfo['payload'];
+    try {
+      payload = backup && await this.readBackup(backup);
+    } catch (error) {
+      console.warn('读取待恢复的本地备份失败:', error);
+    }
+    if (!payload) throw new LocalBackupRestoreError('备份不存在或内容不可读');
     const { dataRestoreService } = await import('./data-restore.service');
-    const result = await dataRestoreService.restore(backup.payload, {
+    const result = await dataRestoreService.restore(payload, {
       source: 'local-file',
       backupId
     });
@@ -247,12 +262,18 @@ export class LocalBackupService {
     data: any,
     semanticChecksum: string
   ): Promise<boolean> {
-    if (!backup.payload) return false;
-    const parsed = parseBackupPayload(backup.payload);
+    if (backup.dataChecksum && backup.dataChecksum !== semanticChecksum) return false;
+    const payload = await this.readBackup(backup);
+    if (!payload) return false;
+    const parsed = parseBackupPayload(payload);
     const storedSemanticChecksum = backup.dataChecksum || parsed.payload.dataChecksum;
     if (storedSemanticChecksum && storedSemanticChecksum !== semanticChecksum) return false;
     if (!storedSemanticChecksum && parsed.checksum !== createBackupDataChecksum(data)) return false;
     return createLocalBackupSemanticSignature(parsed.data) === createLocalBackupSemanticSignature(data);
+  }
+
+  private async readBackup(backup: LocalBackupInfo): Promise<LocalBackupInfo['payload']> {
+    return backup.payload ?? await this.repository.read?.(backup);
   }
 }
 
@@ -307,45 +328,132 @@ class ElectronLocalBackupRepository implements LocalBackupRepository {
 
 class CapacitorLocalBackupRepository implements LocalBackupRepository {
   async list(): Promise<LocalBackupInfo[]> {
-    const { Filesystem, Directory, Encoding } = await import('@capacitor/filesystem');
+    const { Filesystem, Directory } = await import('@capacitor/filesystem');
     try {
       await Filesystem.mkdir({ path: LOCAL_BACKUP_DIRECTORY, directory: Directory.Data, recursive: true });
     } catch {
       // Directory already exists.
     }
-    let entries: ({ name?: string } | string)[] = [];
+    let entries: Awaited<ReturnType<typeof Filesystem.readdir>>['files'];
     try {
       entries = (await Filesystem.readdir({ path: LOCAL_BACKUP_DIRECTORY, directory: Directory.Data })).files;
     } catch {
       return [];
     }
-    const backups = (await Promise.all(entries.map(async entry => {
-      const name = typeof entry === 'string' ? entry : entry.name || '';
-      if (!name.endsWith('.json')) return null;
+    const backups: LocalBackupInfo[] = [];
+    for (const entry of entries) {
+      if (entry.type !== 'file' || entry.size <= 0 || !entry.name.endsWith('.json')) continue;
       try {
-        const path = `${LOCAL_BACKUP_DIRECTORY}/${name}`;
-        const result = await Filesystem.readFile({ path, directory: Directory.Data, encoding: Encoding.UTF8 });
-        const content = typeof result.data === 'string' ? result.data : await result.data.text();
-        return toLocalBackupInfo(JSON.parse(content), new Blob([content]).size);
+        backups.push(entry.size <= BACKUP_IO_CHUNK_SIZE
+          ? await this.readSmallBackup(entry.name, entry.size)
+          : await this.readMetadata(entry.name, entry.size));
       } catch (error) {
-        console.warn(`读取移动端本地备份失败: ${name}`, error);
-        return null;
+        console.warn(`读取移动端本地备份元数据失败: ${entry.name}`, error);
       }
-    }))).filter((backup): backup is LocalBackupInfo => backup !== null);
+    }
     return sortLocalBackups(backups);
+  }
+
+  /** 一次有界读取就能读完的小备份照旧整份解析，列表信息和以前完全一致。 */
+  private async readSmallBackup(fileName: string, size: number): Promise<LocalBackupInfo> {
+    const bytes = await this.readBytes(`${LOCAL_BACKUP_DIRECTORY}/${fileName}`, 0, size);
+    const backup = toLocalBackupInfo(JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes)), size);
+    if (backup.name !== fileName.slice(0, -'.json'.length)) throw new Error('备份文件元数据无效');
+    return backup;
+  }
+
+  private async readMetadata(
+    fileName: string,
+    size: number,
+    path = `${LOCAL_BACKUP_DIRECTORY}/${fileName}`
+  ): Promise<LocalBackupInfo> {
+    const decoder = new TextDecoder();
+    const head = decoder.decode(await this.readBytes(path, 0, Math.min(size, BACKUP_METADATA_READ_SIZE)));
+    // Backups are pretty-printed. Only the envelope uses exactly two spaces of indentation.
+    const dataStart = head.indexOf('\n  "data":');
+    if (dataStart < 0) throw new Error('备份文件缺少数据头');
+    const header = JSON.parse(`${head.slice(0, dataStart).replace(/,\s*$/, '')}\n}`);
+    const metadata = { ...header };
+    // Older versions serialized metadata after data; inspect only the end of the file.
+    if (!header.checksum) {
+      const offset = Math.max(0, size - BACKUP_METADATA_READ_SIZE);
+      const tail = offset === 0 && size <= BACKUP_METADATA_READ_SIZE
+        ? head
+        : decoder.decode(await this.readBytes(path, offset, size - offset));
+      const checksumStart = tail.lastIndexOf('\n  "checksum":');
+      if (checksumStart >= 0) Object.assign(metadata, JSON.parse(`{${tail.slice(checksumStart)}`));
+    }
+    const name = fileName.slice(0, -'.json'.length);
+    if (metadata.name !== name || typeof metadata.id !== 'string' || !metadata.id ||
+      typeof metadata.createdAt !== 'string' || !Number.isFinite(Date.parse(metadata.createdAt))) {
+      throw new Error('备份文件元数据无效');
+    }
+    const backupType = metadata.backupType === 'automatic' || metadata.backupType === 'manual'
+      ? metadata.backupType
+      : undefined;
+    return {
+      id: metadata.id,
+      name,
+      description: typeof metadata.description === 'string' && metadata.description || getDefaultLocalBackupDescription(backupType),
+      createdAt: metadata.createdAt,
+      size,
+      backupType,
+      trigger: typeof metadata.trigger === 'string' ? metadata.trigger : undefined,
+      dataChecksum: typeof metadata.dataChecksum === 'string' ? metadata.dataChecksum : undefined,
+      promptCount: Number.isInteger(metadata.promptCount) && metadata.promptCount >= 0 ? metadata.promptCount : undefined
+    };
+  }
+
+  async read(backup: LocalBackupInfo): Promise<BackupPayload> {
+    const path = `${LOCAL_BACKUP_DIRECTORY}/${backup.name}.json`;
+    const decoder = new TextDecoder('utf-8', { fatal: true });
+    const chunks: string[] = [];
+    for (let offset = 0; offset < backup.size; offset += BACKUP_IO_CHUNK_SIZE) {
+      chunks.push(decoder.decode(await this.readBytes(path, offset, Math.min(BACKUP_IO_CHUNK_SIZE, backup.size - offset)), { stream: true }));
+    }
+    chunks.push(decoder.decode());
+    const payload = JSON.parse(chunks.join(''));
+    if (payload?.id !== backup.id || payload.name !== backup.name) throw new Error('备份文件已变更');
+    return payload;
+  }
+
+  private async readBytes(path: string, offset: number, length: number): Promise<Uint8Array> {
+    const { Filesystem, Directory } = await import('@capacitor/filesystem');
+    // Base64 on the bridge avoids splitting a UTF-8 character at a byte boundary.
+    const { data } = await Filesystem.readFile({ path, directory: Directory.Data, offset, length });
+    if (typeof data !== 'string') throw new Error('备份文件不可读');
+    const bytes = Uint8Array.from(atob(data), character => character.charCodeAt(0));
+    if (bytes.length !== length) throw new Error('备份文件长度已变更');
+    return bytes;
   }
 
   async write(payload: BackupPayload): Promise<LocalBackupInfo> {
     const { Filesystem, Directory, Encoding } = await import('@capacitor/filesystem');
     await Filesystem.mkdir({ path: LOCAL_BACKUP_DIRECTORY, directory: Directory.Data, recursive: true }).catch(() => undefined);
-    const content = JSON.stringify(payload, null, 2);
-    await Filesystem.writeFile({
-      path: `${LOCAL_BACKUP_DIRECTORY}/${payload.name}.json`,
-      data: content,
-      directory: Directory.Data,
-      encoding: Encoding.UTF8
-    });
-    return toLocalBackupInfo(payload, new Blob([content]).size);
+    const { data, ...metadata } = payload;
+    // 元数据全部写在 data 前面，列表只读文件头就够；promptCount 只是给列表用的冗余信息。
+    const content = JSON.stringify({ ...metadata, promptCount: countPrompts(data), data }, null, 2);
+    const path = `${LOCAL_BACKUP_DIRECTORY}/${payload.name}.json`;
+    const temporaryPath = `${path}.tmp`;
+    const options = { path: temporaryPath, directory: Directory.Data, encoding: Encoding.UTF8 };
+    try {
+      for (let start = 0; start < content.length;) {
+        let end = Math.min(start + BACKUP_IO_CHUNK_SIZE, content.length);
+        const lastCodeUnit = content.charCodeAt(end - 1);
+        if (lastCodeUnit >= 0xD800 && lastCodeUnit <= 0xDBFF) end -= 1;
+        const chunk = { ...options, data: content.slice(start, end) };
+        if (start === 0) await Filesystem.writeFile(chunk);
+        else await Filesystem.appendFile(chunk);
+        start = end;
+      }
+      const { size } = await Filesystem.stat({ path: temporaryPath, directory: Directory.Data });
+      const backup = await this.readMetadata(`${payload.name}.json`, size, temporaryPath);
+      await Filesystem.rename({ from: temporaryPath, to: path, directory: Directory.Data });
+      return backup;
+    } catch (error) {
+      await Filesystem.deleteFile({ path: temporaryPath, directory: Directory.Data }).catch(() => undefined);
+      throw error;
+    }
   }
 
   async delete(backup: LocalBackupInfo): Promise<void> {
@@ -492,8 +600,14 @@ function toLocalBackupInfo(input: unknown, size: number): LocalBackupInfo {
     backupType: payload.backupType,
     trigger: payload.trigger,
     dataChecksum: payload.dataChecksum,
+    promptCount: countPrompts(payload.data),
     payload
   };
+}
+
+function countPrompts(data: unknown): number | undefined {
+  const prompts = (data as { prompts?: unknown } | null | undefined)?.prompts;
+  return Array.isArray(prompts) ? prompts.length : undefined;
 }
 
 function createLocalBackupId(): string {
